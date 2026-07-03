@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 import * as z from "zod";
 
@@ -29,7 +29,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCreateCustomer, useCustomers, useDeleteCustomer, useUpdateCustomer } from "@/features/customer/useCustomer";
-import { UserPlus } from "lucide-react";
+import { CustomerDetailDrawer, type CustomerLike } from "@/pages/CustomerDetails";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, UserPlus, X } from "lucide-react";
 
 interface Customer {
   _id?: string;
@@ -111,6 +112,11 @@ const CustomerForm = ({
   );
 };
 
+// ─── Constants ──────────────────────────────────────────────────────────────
+
+const PAGE_SIZE = 10;
+type SortDir = "asc" | "desc" | null;
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 const CustomerPage = () => {
@@ -123,11 +129,27 @@ const CustomerPage = () => {
   const [editing, setEditing] = useState<Customer | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  const [query, setQuery] = useState("");
+  const [sortDir, setSortDir] = useState<SortDir>(null);
+  const [page, setPage] = useState(1);
+
+  // Purchase-history drawer — same component used by the header search
+  const [detailCustomer, setDetailCustomer] = useState<CustomerLike | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+
   const isPending = createCustomer.isPending || updateCustomer.isPending;
 
   const openAdd = () => { setEditing(null); setIsFormOpen(true); };
   const openEdit = (c: Customer) => { setEditing(c); setIsFormOpen(true); };
   const closeForm = () => { setIsFormOpen(false); setEditing(null); };
+  const openDetail = (c: Customer) => {
+    setDetailCustomer({
+      customerName: c.customerName,
+      customerPhone: c.customerPhone,
+      customerAddress: c.customerAddress,
+    });
+    setDetailOpen(true);
+  };
 
   const handleSave = (data: Customer) => {
     if (data._id) updateCustomer.mutate(data, { onSuccess: closeForm });
@@ -138,6 +160,43 @@ const CustomerPage = () => {
     setDeletingId(id);
     deleteCustomer.mutate(id, { onSettled: () => setDeletingId(null) });
   };
+
+  // ── Search + sort + paginate (client-side) ─────────────────────────────
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const qDigits = query.replace(/\D/g, "");
+    if (!q) return customers;
+    return customers.filter((c) => {
+      const nameMatch = c.customerName?.toLowerCase().includes(q);
+      const phoneMatch = qDigits.length > 0 && c.customerPhone?.replace(/\D/g, "").includes(qDigits);
+      const addressMatch = c.customerAddress?.toLowerCase().includes(q);
+      return nameMatch || phoneMatch || addressMatch;
+    });
+  }, [customers, query]);
+
+  const sorted = useMemo(() => {
+    if (!sortDir) return filtered;
+    return [...filtered].sort((a, b) =>
+      sortDir === "asc"
+        ? a.customerName.localeCompare(b.customerName)
+        : b.customerName.localeCompare(a.customerName),
+    );
+  }, [filtered, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const handleSearchChange = (v: string) => {
+    setQuery(v);
+    setPage(1);
+  };
+
+  const toggleSort = () => {
+    setSortDir((d) => (d === null ? "asc" : d === "asc" ? "desc" : null));
+  };
+
+  const SortIcon = sortDir === "asc" ? ArrowUp : sortDir === "desc" ? ArrowDown : ArrowUpDown;
 
   return (
     <div className="p-4 md:p-8 min-h-screen">
@@ -150,9 +209,14 @@ const CustomerPage = () => {
               <div>
                 <CardTitle className="text-xl sm:text-2xl flex items-center gap-2">
                   👥 Customers
+                  {!isLoading && !error && (
+                    <span className="text-sm font-normal text-muted-foreground">
+                      ({sorted.length}{query ? ` of ${customers.length}` : ""})
+                    </span>
+                  )}
                 </CardTitle>
                 <CardDescription className="mt-1">
-                  View, add, and manage your customers.
+                  View, add, and manage your customers. Click a name to see their purchase history.
                 </CardDescription>
               </div>
               <Button onClick={openAdd} className="w-full sm:w-auto">
@@ -160,6 +224,28 @@ const CustomerPage = () => {
                 Add Customer
               </Button>
             </div>
+
+            {/* Search */}
+            {!isLoading && !error && customers.length > 0 && (
+              <div className="relative mt-4 max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+                <Input
+                  value={query}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  placeholder="Search by name, phone, or address…"
+                  className="pl-9 pr-8"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => handleSearchChange("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            )}
           </CardHeader>
 
           <CardContent>
@@ -180,7 +266,7 @@ const CustomerPage = () => {
               </div>
             )}
 
-            {/* Empty */}
+            {/* Empty (no customers at all) */}
             {!isLoading && !error && customers.length === 0 && (
               <div className="text-center py-16 text-muted-foreground">
                 <p className="text-lg font-medium mb-1">No customers yet</p>
@@ -188,14 +274,31 @@ const CustomerPage = () => {
               </div>
             )}
 
+            {/* No search results */}
+            {!isLoading && !error && customers.length > 0 && sorted.length === 0 && (
+              <div className="text-center py-16 text-muted-foreground">
+                <p className="text-lg font-medium mb-1">No matches found</p>
+                <p className="text-sm">Try a different name, phone, or address.</p>
+              </div>
+            )}
+
             {/* Desktop Table */}
-            {!isLoading && customers.length > 0 && (
+            {!isLoading && paginated.length > 0 && (
               <>
                 <div className="hidden md:block rounded-lg border overflow-hidden">
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/50">
-                        {["Name", "Phone", "Address", "Actions"].map((h) => (
+                        <TableHead className="font-semibold text-foreground">
+                          <button
+                            onClick={toggleSort}
+                            className="flex items-center gap-1.5 hover:text-foreground"
+                          >
+                            Name
+                            <SortIcon className="h-3.5 w-3.5" />
+                          </button>
+                        </TableHead>
+                        {["Phone", "Address", "Actions"].map((h) => (
                           <TableHead key={h} className="font-semibold text-foreground">
                             {h}
                           </TableHead>
@@ -203,15 +306,29 @@ const CustomerPage = () => {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {customers.map((c) => (
+                      {paginated.map((c) => (
                         <TableRow key={c._id}>
-                          <TableCell className="font-medium">{c.customerName}</TableCell>
+                          <TableCell className="font-medium">
+                            <button
+                              onClick={() => openDetail(c)}
+                              className="text-left hover:text-indigo-600 hover:underline underline-offset-2"
+                              title="View purchase history"
+                            >
+                              {c.customerName}
+                            </button>
+                          </TableCell>
                           <TableCell>{c.customerPhone}</TableCell>
                           <TableCell className="text-muted-foreground max-w-[200px] truncate">
                             {c.customerAddress}
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-3">
+                              <button
+                                onClick={() => openDetail(c)}
+                                className="text-sm text-gray-600 font-medium hover:underline underline-offset-2"
+                              >
+                                View
+                              </button>
                               <button
                                 onClick={() => openEdit(c)}
                                 className="text-sm text-blue-600 font-medium hover:underline underline-offset-2"
@@ -235,15 +352,26 @@ const CustomerPage = () => {
 
                 {/* Mobile Cards */}
                 <div className="md:hidden space-y-3">
-                  {customers.map((c) => (
+                  {paginated.map((c) => (
                     <Card key={c._id} className="shadow-none border">
                       <CardContent className="p-4">
                         <div className="flex justify-between items-start mb-1">
-                          <p className="font-semibold text-sm">{c.customerName}</p>
+                          <button
+                            onClick={() => openDetail(c)}
+                            className="font-semibold text-sm text-left hover:text-indigo-600"
+                          >
+                            {c.customerName}
+                          </button>
                         </div>
                         <p className="text-sm text-muted-foreground">{c.customerPhone}</p>
                         <p className="text-xs text-muted-foreground mt-0.5 truncate">{c.customerAddress}</p>
                         <div className="flex gap-4 mt-3 text-xs font-medium">
+                          <button
+                            onClick={() => openDetail(c)}
+                            className="text-gray-600 hover:underline"
+                          >
+                            View
+                          </button>
                           <button
                             onClick={() => openEdit(c)}
                             className="text-blue-600 hover:underline"
@@ -262,13 +390,42 @@ const CustomerPage = () => {
                     </Card>
                   ))}
                 </div>
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-between mt-4 pt-4 border-t">
+                    <p className="text-sm text-muted-foreground">
+                      Page {currentPage} of {totalPages}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        disabled={currentPage === 1}
+                      >
+                        <ChevronLeft className="h-4 w-4 mr-1" />
+                        Prev
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={currentPage === totalPages}
+                      >
+                        Next
+                        <ChevronRight className="h-4 w-4 ml-1" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Dialog */}
+      {/* Add/Edit Dialog */}
       <Dialog open={isFormOpen} onOpenChange={(open) => { if (!open) closeForm(); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -284,6 +441,13 @@ const CustomerPage = () => {
           />
         </DialogContent>
       </Dialog>
+
+      {/* Purchase history drawer — same component the header search opens */}
+      <CustomerDetailDrawer
+        customer={detailCustomer}
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+      />
     </div>
   );
 };

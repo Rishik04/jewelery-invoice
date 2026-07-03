@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import CompanyModel from "../model/companyModel.js";
 import CustomerModel from "../model/customerModel.js";
 import { logger } from "../utils/logger.js";
@@ -62,8 +63,34 @@ export const createCustomerData = async (data, companyId, userId) => {
 
 export const getCustomerByTenantId = async (userId) => {
   logger.info("Get company details with tenant id " + userId);
-  return await CustomerModel.find(
-    { userId: userId },
-    { userId: 0, companyId: 0 },
-  );
+  
+  return await CustomerModel.aggregate([
+    { $match: { userId: new mongoose.Types.ObjectId(userId) } },    
+    {
+      $group: {
+        _id: { 
+          customerName: "$customerName", 
+          customerPhone: "$customerPhone" 
+        },
+        doc: { $first: "$$ROOT" } 
+      }
+    },
+    {
+      $replaceRoot: {
+        newRoot: {
+          $mergeObjects: [
+            "$doc",
+            { customerName: "$_id.customerName", customerPhone: "$_id.customerPhone" }
+          ]
+        }
+      }
+    },
+    
+    {
+      $project: {
+        userId: 0,
+        companyId: 0
+      }
+    }
+  ]);
 };
