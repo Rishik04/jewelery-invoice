@@ -4,11 +4,7 @@ import { motion } from "framer-motion";
 import {
   Activity,
   Building2,
-  Download,
-  FileText,
-  PlusCircle,
-  Settings,
-  Upload,
+  FileText
 } from "lucide-react";
 
 
@@ -44,12 +40,7 @@ interface DashboardHeaderProps {
   onSettings?: () => void;
 }
 
-const DashboardHeader = ({
-  onNewCompany,
-  onImport,
-  onExport,
-  onSettings,
-}: DashboardHeaderProps) => {
+const DashboardHeader = ({}: DashboardHeaderProps) => {
   const { data: invoiceData, isLoading: invoicesLoading } = useInvoiceStats();
   const { data: company, isLoading: companyLoading } = useCompany();
 
