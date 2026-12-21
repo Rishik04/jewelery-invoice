@@ -10,6 +10,7 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  Send,
   Sparkle,
   Users
 } from "lucide-react";
@@ -89,6 +90,8 @@ const Sidebar = ({ expanded, setExpanded, isMobile = false }: SidebarProps) => {
             <NavItem icon={<Users size={18} />} text="Customers" to="/customers" />
             <NavItem icon={<Sparkle size={18} />} text="Products" to="/products" />
             <NavItem icon={<ChartLine size={18} />} text="Analytics" to="/analytics" />
+            <NavItem icon={<Users size={18} />} text="Customer Insights" to="/customer-insights" />
+            <NavItem icon={<Send size={18} />} text="Send Wishes" to="/send-wishes" />
           </ul>
         </SidebarContext.Provider>
 

@@ -8,6 +8,8 @@ import DashboardLayout from "./components/layouts/DashboardLayout";
 import ProductsPage from "./pages/ProductsPage";
 import { JSX } from "react";
 import MonthlyAnalyticsPage from "./pages/MonthlyAnalytics";
+import CustomerInsightsPage from "./pages/CustomerInsights";
+import SendWishesPage from "./pages/SendWishes";
 
 const isLoggedIn = () => !!localStorage.getItem("token");
 
@@ -37,6 +39,8 @@ function App() {
           <Route path="invoices" element={<InvoicePage />} />
           <Route path="products" element={<ProductsPage />} />
           <Route path="analytics" element={<MonthlyAnalyticsPage />} />
+          <Route path="customer-insights" element={<CustomerInsightsPage />} />
+          <Route path="send-wishes" element={<SendWishesPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

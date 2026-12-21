@@ -103,12 +103,12 @@ const DashboardHeader = ({
   const fulfillmentRate = 100 - cancelRate;
 
   // ── Quick Actions ─────────────────────────────────────────────────────────
-  const quickActions = [
-    { icon: PlusCircle, label: "New Company", action: onNewCompany },
-    { icon: Upload, label: "Import Data", action: onImport },
-    { icon: Download, label: "Export", action: onExport },
-    { icon: Settings, label: "Settings", action: onSettings },
-  ];
+  // const quickActions = [
+  //   { icon: PlusCircle, label: "New Company", action: onNewCompany },
+  //   { icon: Upload, label: "Import Data", action: onImport },
+  //   { icon: Download, label: "Export", action: onExport },
+  //   { icon: Settings, label: "Settings", action: onSettings },
+  // ];
 
   // ── Stat cards ────────────────────────────────────────────────────────────
   const stats = [
@@ -202,7 +202,7 @@ const DashboardHeader = ({
               </div>
 
               {/* Quick Actions */}
-              <div className="flex flex-wrap gap-2">
+              {/* <div className="flex flex-wrap gap-2">
                 {quickActions.map((action, index) => (
                   <motion.button
                     key={index}
@@ -219,7 +219,7 @@ const DashboardHeader = ({
                     {action.label}
                   </motion.button>
                 ))}
-              </div>
+              </div> */}
             </motion.div>
           </div>
 

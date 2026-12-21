@@ -1,4 +1,5 @@
 import { useCompany } from "@/features/company/useCompany";
+import { useCustomers } from "@/features/customer/useCustomer";
 import { useCreateInvoice, usePrintInvoice } from "@/features/invoice/useInvoice";
 import { useProducts } from "@/features/product/useProduct";
 import { AnimatePresence, motion } from "framer-motion";
@@ -102,6 +103,95 @@ const DescriptionInput = ({ value, onChange, typ, onProductSelect, error, ref }:
   );
 };
 
+const fmtWeight = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 3 });
+const fmtMoney = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const toTenDigits = (p: any = "") => String(p).replace(/\D/g, "").slice(-10);
+
+interface CustomerSuggestion { name: string; phone: string; address: string }
+
+// Name / phone input that suggests existing customers while typing.
+// Picking one fills name, phone and address in the form.
+const CustomerSuggestInput = ({ field, label, icon, placeholder, value, error, onChange, onPick, inputRef }: any) => {
+  const { data: customers = [] } = useCustomers();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+
+  const matches: CustomerSuggestion[] = useMemo(() => {
+    const q = String(value ?? "").trim();
+    const digits = q.replace(/\D/g, "");
+    // wait for a few characters so the list is useful, not a wall of everyone
+    if (field === "phone" ? digits.length < 3 : q.length < 2) return [];
+    const lower = q.toLowerCase();
+
+    const seen = new Set<string>();
+    const hits: { s: CustomerSuggestion; rank: number }[] = [];
+    for (const c of customers as any[]) {
+      const phone = toTenDigits(c.customerPhone);
+      const name = String(c.customerName ?? "");
+      const hay = field === "phone" ? phone : name.toLowerCase();
+      const needle = field === "phone" ? digits : lower;
+      const at = hay.indexOf(needle);
+      if (at < 0) continue;
+      const key = phone || name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      hits.push({
+        s: { name, phone, address: String(c.customerAddress ?? "") },
+        rank: at === 0 ? 0 : 1, // starts-with matches first
+      });
+    }
+    return hits.sort((a, b) => a.rank - b.rank).slice(0, 6).map((h) => h.s);
+  }, [value, customers, field]);
+
+  const pick = (c: CustomerSuggestion) => {
+    onPick(c);
+    setOpen(false);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!open || matches.length === 0) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, matches.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
+    else if (e.key === "Enter") { e.preventDefault(); pick(matches[Math.min(active, matches.length - 1)]); }
+    else if (e.key === "Escape") setOpen(false);
+  };
+
+  return (
+    <div className="relative w-full">
+      <InputField
+        label={label} icon={icon} placeholder={placeholder} value={value} error={error} ref={inputRef}
+        autoComplete="off"
+        onChange={(v: string) => { onChange(v); setOpen(true); setActive(0); }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={onKeyDown}
+      />
+      {open && matches.length > 0 && (
+        <div role="listbox" className="absolute top-full mt-1 left-0 w-full bg-white border border-gray-200 rounded-xl shadow-lg z-50 max-h-64 overflow-y-auto">
+          <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-gray-400">Existing customers</p>
+          {matches.map((c, i) => (
+            <div
+              key={c.phone + c.name}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => { e.preventDefault(); pick(c); }}
+              onMouseEnter={() => setActive(i)}
+              className={`px-3 py-2 cursor-pointer text-sm ${i === active ? "bg-blue-50" : "hover:bg-blue-50"}`}
+            >
+              <div className="flex justify-between items-center gap-3">
+                <span className="font-medium text-gray-800 truncate">{c.name || "(no name)"}</span>
+                <span className="text-xs font-mono text-gray-500 shrink-0">{c.phone}</span>
+              </div>
+              <p className="text-xs text-gray-400 truncate">{c.address || "No address saved yet"}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const EMPTY_ITEM = { type: "G", id: "", description: "", hsnCode: "7113", purity: "", grossWeight: 0, netWeight: 0, rate: 0, makingCharges: 0, otherCharges: 0, makingChargesType: "PERCENT" };
 
 const ModernInvoiceForm = () => {
@@ -111,6 +201,7 @@ const ModernInvoiceForm = () => {
   const { data: selectedCompany, isLoading, error } = useCompany();
   const navigate = useNavigate();
   const [errors, setErrors] = useState<any>({});
+  const [filledFrom, setFilledFrom] = useState(""); // name of the existing customer used to autofill
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const [formData, setFormData] = useState({
@@ -118,6 +209,27 @@ const ModernInvoiceForm = () => {
     customer: { name: "", address: "", phone: "", state: "" },
     items: [{ ...EMPTY_ITEM }],
   });
+
+  const handleCustomerPick = (c: { name: string; phone: string; address: string }) => {
+    setFormData((prev) => ({
+      ...prev,
+      customer: {
+        ...prev.customer,
+        name: c.name || prev.customer.name,
+        phone: c.phone || prev.customer.phone,
+        // imported contacts may have no address yet: keep whatever was typed
+        address: c.address || prev.customer.address,
+      },
+    }));
+    setErrors((prev: any) => {
+      const next = { ...prev };
+      delete next["customer.name"];
+      delete next["customer.phone"];
+      if (c.address) delete next["customer.address"];
+      return next;
+    });
+    setFilledFrom(c.name || c.phone);
+  };
 
   const setRef = (key: string) => (el: HTMLInputElement | null) => {
     inputRefs.current[key] = el;
@@ -202,6 +314,43 @@ const ModernInvoiceForm = () => {
     }, 0);
     const s = parseFloat((sub * 0.015).toFixed(2));
     return { subtotal: parseFloat(sub.toFixed(2)), cgst: s, sgst: s, total: parseFloat((sub + s * 2 + other).toFixed(2)), otherCharges: other };
+  }, [formData.items]);
+
+  // Extra figures for the summary panel: weights, metal value, making charges, per-purity split
+  const stats = useMemo(() => {
+    let gross = 0, net = 0, metalValue = 0, making = 0, filled = 0;
+    const groups = new Map<string, { label: string; net: number }>();
+    const warnings: string[] = [];
+    formData.items.forEach((item, idx) => {
+      const g = Number(item.grossWeight) || 0;
+      const w = Number(item.netWeight) || 0;
+      const r = Number((Number(item.rate) / 10).toFixed(2)) || 0;
+      const mc = Number(item.makingCharges) || 0;
+      const base = w * r;
+      gross += g;
+      net += w;
+      metalValue += base;
+      making += item.makingChargesType === "FLAT" ? mc : (base * mc) / 100;
+      if (w > 0) {
+        filled++;
+        const label = [item.type === "S" ? "Silver" : "Gold", item.purity].filter(Boolean).join(" ");
+        const cur = groups.get(label) ?? { label, net: 0 };
+        cur.net += w;
+        groups.set(label, cur);
+      }
+      if (g > 0 && w > g) warnings.push(`Item ${idx + 1}: net weight is more than gross weight`);
+    });
+    return {
+      items: filled,
+      gross,
+      net,
+      diff: gross > 0 && gross >= net ? gross - net : 0,
+      metalValue,
+      making,
+      makingPct: metalValue > 0 ? (making / metalValue) * 100 : 0,
+      groups: [...groups.values()],
+      warnings,
+    };
   }, [formData.items]);
 
   const handleSubmit = async () => {
@@ -350,10 +499,15 @@ const ModernInvoiceForm = () => {
                     <p className="text-gray-500">Enter customer details for this invoice</p>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
-                    <InputField label="Customer Name" icon={User} placeholder="Ramesh Sharma" value={formData.customer.name} error={errors["customer.name"]} onChange={(v: string) => handleInputChange("customer", v, null, "name")} ref={setRef("customer.name")} />
-                    <InputField label="Phone" icon={Phone} placeholder="9876543210" value={formData.customer.phone} error={errors["customer.phone"]} onChange={(v: string) => handleInputChange("customer", v, null, "phone")} ref={setRef("customer.phone")} />
+                    <CustomerSuggestInput field="name" label="Customer Name" icon={User} placeholder="Ramesh Sharma" value={formData.customer.name} error={errors["customer.name"]} onChange={(v: string) => { setFilledFrom(""); handleInputChange("customer", v, null, "name"); }} onPick={handleCustomerPick} inputRef={setRef("customer.name")} />
+                    <CustomerSuggestInput field="phone" label="Phone" icon={Phone} placeholder="9876543210" value={formData.customer.phone} error={errors["customer.phone"]} onChange={(v: string) => { setFilledFrom(""); handleInputChange("customer", v, null, "phone"); }} onPick={handleCustomerPick} inputRef={setRef("customer.phone")} />
                     <InputField label="Address" icon={MapPin} placeholder="123 MG Road, Mumbai" value={formData.customer.address} error={errors["customer.address"]} onChange={(v: string) => handleInputChange("customer", v, null, "address")} ref={setRef("customer.address")} />
                     <InputField label="Invoice Date" icon={Calendar} type="date" value={formData.date} error={errors["customer.date"]} onChange={(v: string) => handleInputChange("date", v)} ref={setRef("customer.date")} />
+                    {filledFrom && (
+                      <p className="md:col-span-2 text-xs text-emerald-600 flex items-center gap-1.5 -mt-2">
+                        <Check size={14} /> Existing customer ({filledFrom}): details filled from your records. You can still edit them.
+                      </p>
+                    )}
                   </div>
                   <div className="flex justify-center mt-8">
                     <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => {
@@ -467,14 +621,59 @@ const ModernInvoiceForm = () => {
                   {/* Summary */}
                   <div className="mt-8 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl p-6 border border-blue-200">
                     <h3 className="text-xl font-bold text-gray-800 mb-4 text-center">Invoice Summary</h3>
-                    <div className="max-w-sm mx-auto space-y-2">
-                      {[["Subtotal", subtotal], ["CGST (1.5%)", sgst], ["SGST (1.5%)", cgst], ["Other Charges", otherCharges]].map(([label, val]) => (
-                        <div key={label as string} className="flex justify-between text-gray-700">
-                          <span>{label}:</span><span className="font-semibold">₹ {(val as number).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+
+                    {stats.warnings.length > 0 && (
+                      <div className="max-w-3xl mx-auto mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-sm">
+                        {stats.warnings.map((w) => <p key={w}>⚠ {w}</p>)}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+                      {/* Weights */}
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-2">Weight</p>
+                        <div className="space-y-2 text-gray-700">
+                          <div className="flex justify-between"><span>Items:</span><span className="font-semibold">{stats.items}</span></div>
+                          <div className="flex justify-between"><span>Total Gross Weight:</span><span className="font-semibold">{fmtWeight(stats.gross)} g</span></div>
+                          <div className="flex justify-between text-lg font-bold text-gray-900"><span>Total Net Weight:</span><span>{fmtWeight(stats.net)} g</span></div>
+                          {stats.diff > 0 && (
+                            <div className="flex justify-between text-sm text-gray-500"><span>Gross − Net (stone / wastage):</span><span>{fmtWeight(stats.diff)} g</span></div>
+                          )}
                         </div>
-                      ))}
-                      <div className="border-t-2 border-gray-300 pt-3 flex justify-between text-xl font-bold text-gray-900">
-                        <span>Total:</span><span>₹ {total.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                        {stats.groups.length > 1 && (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {stats.groups.map((g) => (
+                              <span key={g.label} className="px-2.5 py-1 rounded-full bg-white border border-blue-100 text-xs text-gray-700">
+                                {g.label}: <b>{fmtWeight(g.net)} g</b>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Amounts */}
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-2">Amount</p>
+                        <div className="space-y-2">
+                          {[
+                            ["Metal Value", stats.metalValue],
+                            [stats.making > 0 && stats.metalValue > 0 ? `Making (${stats.makingPct.toFixed(1)}% of metal)` : "Making", stats.making],
+                            ["Subtotal", subtotal],
+                            ["CGST (1.5%)", cgst],
+                            ["SGST (1.5%)", sgst],
+                            ["Other Charges", otherCharges],
+                          ].map(([label, val]) => (
+                            <div key={label as string} className={`flex justify-between ${label === "Subtotal" ? "text-gray-900 font-medium border-t border-blue-100 pt-2" : "text-gray-700"}`}>
+                              <span>{label}:</span><span className="font-semibold">₹ {fmtMoney(val as number)}</span>
+                            </div>
+                          ))}
+                          <div className="border-t-2 border-gray-300 pt-3 flex justify-between text-xl font-bold text-gray-900">
+                            <span>Total:</span><span>₹ {fmtMoney(total)}</span>
+                          </div>
+                          {stats.net > 0 && (
+                            <p className="text-xs text-gray-500 text-right">≈ ₹ {fmtMoney(total / stats.net)} per gram (all-in)</p>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
