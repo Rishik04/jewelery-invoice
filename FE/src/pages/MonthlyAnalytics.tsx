@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
 
 // ─── FY helpers (Apr–Mar, matching Invoice.tsx logic) ────────────────────────
+import { formatINR } from "@/lib/format";
 const MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 const getCurrentFYStartYear = () => {
@@ -23,11 +24,7 @@ const getFYMonths = (startYear: number) =>
   });
 
 // ─── Formatters ───────────────────────────────────────────────────────────────
-const fmtK = (n: number) => {
-  if (n >= 100000) return `₹${(n / 100000).toFixed(2)}L`;
-  if (n >= 1000)   return `₹${(n / 1000).toFixed(1)}K`;
-  return `₹${Math.round(n)}`;
-};
+const fmtK = formatINR;
 const fmtG = (n: number) => `${Number(n.toFixed(2))}g`;
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -76,8 +73,8 @@ const MonthCard = ({ stat, index }: { stat: MonthStat; index: number }) => {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: index * 0.04 }}
-      className={`bg-white/80 backdrop-blur-lg rounded-3xl p-5 border shadow-lg flex flex-col
-        ${isNow ? "border-indigo-300 ring-2 ring-indigo-100" : "border-gray-100"}`}
+      className={`bg-white rounded-2xl p-5 border shadow-sm flex flex-col
+        ${isNow ? "border-indigo-300 ring-2 ring-indigo-100" : "border-slate-200"}`}
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
@@ -177,7 +174,7 @@ const FYSummary = ({ stats, fyLabel }: { stats: MonthStat[]; fyLabel: string }) 
     <motion.div
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-500 rounded-3xl p-6 shadow-xl text-white"
+      className="bg-slate-900 rounded-2xl p-5 sm:p-6 shadow-sm text-white"
     >
       <p className="text-xs font-bold uppercase tracking-widest text-white/70 mb-4">{fyLabel} — Total</p>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
@@ -190,7 +187,7 @@ const FYSummary = ({ stats, fyLabel }: { stats: MonthStat[]; fyLabel: string }) 
           { label: "Silver",   value: fmtG(totals.silverG) },
           { label: "Invoices", value: totals.invoices.toString() },
         ].map(({ label, value }) => (
-          <div key={label} className="bg-white/10 backdrop-blur-sm rounded-2xl px-3 py-3 text-center">
+          <div key={label} className="bg-white/10 rounded-xl px-3 py-3 text-center">
             <p className="text-[10px] font-bold uppercase tracking-wider text-white/60 mb-1">{label}</p>
             <p className="text-base font-bold text-white">{value}</p>
           </div>
@@ -274,10 +271,10 @@ const MonthlyAnalyticsPage = () => {
         >
           <div>
             <div className="flex items-center gap-3 mb-1">
-              <div className="bg-gradient-to-r from-indigo-500 to-purple-500 p-2.5 rounded-xl">
-                <TrendingUp size={20} className="text-white" />
+              <div className="bg-indigo-50 p-2.5 rounded-xl">
+                <TrendingUp size={20} className="text-indigo-600" />
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Monthly Summary</h1>
+              <h1 className="text-2xl font-semibold text-slate-900">Monthly Summary</h1>
             </div>
             <p className="text-gray-500 text-sm ml-14">
               Month-by-month breakdown · Gold (18K & 22K) · Silver · GST · Revenue
@@ -285,7 +282,7 @@ const MonthlyAnalyticsPage = () => {
           </div>
 
           {/* FY Toggler */}
-          <div className="flex items-center gap-2 bg-white/80 border border-gray-200 rounded-2xl px-3 py-2 shadow-sm self-start sm:self-auto">
+          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm self-start sm:self-auto">
             <button
               onClick={() => setFyStart((y) => y - 1)}
               className="w-7 h-7 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors"

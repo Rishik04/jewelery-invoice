@@ -2,7 +2,8 @@ import { useInvoiceStats } from "@/features/invoice/useInvoice";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatAxisINR, formatINR } from "@/lib/format";
 import BestDayOfWeekCard from "../charts/BestDayOfWeek";
 import GoldPriceMakingCard from "../charts/GoldPriceMakingCharges";
 import JewelleryCategoryChart from "../charts/JewelleryCategoryChart";
@@ -13,11 +14,11 @@ const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "S
 const ChartTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-white/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-lg border border-gray-100">
+    <div className="bg-white px-3.5 py-2.5 rounded-xl shadow-md border border-slate-200">
       {label && <p className="font-semibold text-gray-800 mb-1">{label}</p>}
       {payload.map((p: any, i: number) => (
         <div key={i} className="text-sm font-medium" style={{ color: p.color ?? p.fill }}>
-          {p.name}: {p.value}
+          {p.name}: {p.name === "Revenue" ? formatINR(Number(p.value) * 1000) : p.value}
         </div>
       ))}
     </div>
@@ -95,13 +96,13 @@ const ModernDashboardStats = () => {
       {/* ── Month Picker ────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold text-gray-800">Analytics</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Analytics</h2>
           <p className="text-sm text-gray-500">
             {monthInvoices.length} invoice{monthInvoices.length !== 1 ? "s" : ""} in {MONTHS_SHORT[month]} {year}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-white/80 border border-gray-200 rounded-2xl px-3 py-2 shadow-sm">
+        <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-2 py-1.5 shadow-sm">
           <button
             onClick={prev}
             className="w-7 h-7 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors"
@@ -135,21 +136,21 @@ const ModernDashboardStats = () => {
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="grid gap-6 md:grid-cols-2"
+          className="grid gap-4 sm:gap-6 md:grid-cols-2"
         >
           {/* ── Growth Chart ───────────────────────────────────────────────────── */}
-          <div className="bg-white/80 backdrop-blur-lg rounded-3xl p-6 border border-gray-100 shadow-xl">
+          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm flex flex-col">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h3 className="text-xl font-bold text-gray-900">Growth Metrics</h3>
-                <p className="text-gray-500 text-sm">Invoice count & revenue (₹K) — last 6 months</p>
+                <h3 className="text-base font-semibold text-slate-900">Growth Metrics</h3>
+                <p className="text-slate-500 text-sm">Revenue and invoice count — last 6 months</p>
               </div>
-              <div className="bg-gradient-to-r from-blue-500 to-purple-500 p-3 rounded-2xl shadow-md shrink-0">
-                <TrendingUp size={20} className="text-white" />
+              <div className="bg-indigo-50 p-2.5 rounded-xl shrink-0">
+                <TrendingUp size={18} className="text-indigo-600" />
               </div>
             </div>
 
-            <div className="h-[280px]">
+            <div className="flex-1 min-h-[280px]">
               {isLoading ? (
                 <div className="flex items-center justify-center h-full text-gray-400 text-sm animate-pulse">
                   Loading chart…
@@ -160,54 +161,56 @@ const ModernDashboardStats = () => {
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart
-                    data={monthlyData}
-                    margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
-                  >
+                  <ComposedChart data={monthlyData} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="gRev" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#6366f1" stopOpacity={0.25} />
-                        <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
-                      </linearGradient>
-                      <linearGradient id="gInv" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.25} />
-                        <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                        <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <XAxis
-                      dataKey="name"
-                      tick={{ fontSize: 12, fill: "#9ca3af" }}
+                    <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+                    <YAxis
+                      yAxisId="rev"
+                      tick={{ fontSize: 11, fill: "#94a3b8" }}
                       axisLine={false}
                       tickLine={false}
+                      width={48}
+                      tickFormatter={(v) => formatAxisINR(Number(v) * 1000)}
                     />
                     <YAxis
-                      tick={{ fontSize: 11, fill: "#9ca3af" }}
+                      yAxisId="inv"
+                      orientation="right"
+                      allowDecimals={false}
+                      tick={{ fontSize: 11, fill: "#94a3b8" }}
                       axisLine={false}
                       tickLine={false}
                       width={32}
                     />
                     <Tooltip content={<ChartTooltip />} />
+                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
                     <Area
+                      yAxisId="rev"
                       type="monotone"
                       dataKey="revenue"
-                      name="Revenue (₹K)"
-                      stroke="#6366f1"
+                      name="Revenue"
+                      stroke="#4f46e5"
                       strokeWidth={2.5}
                       fill="url(#gRev)"
                       dot={false}
                       activeDot={{ r: 5 }}
                     />
-                    <Area
+                    <Line
+                      yAxisId="inv"
                       type="monotone"
                       dataKey="invoices"
                       name="Invoices"
-                      stroke="#8b5cf6"
+                      stroke="#f59e0b"
                       strokeWidth={2.5}
-                      fill="url(#gInv)"
-                      dot={false}
+                      dot={{ r: 3.5, fill: "#f59e0b", strokeWidth: 0 }}
                       activeDot={{ r: 5 }}
                     />
-                  </AreaChart>
+                  </ComposedChart>
                 </ResponsiveContainer>
               )}
             </div>

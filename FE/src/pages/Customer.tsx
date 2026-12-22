@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/table";
 import { useCreateCustomer, useCustomers, useDeleteCustomer, useUpdateCustomer } from "@/features/customer/useCustomer";
 import { CustomerDetailDrawer, type CustomerLike } from "@/pages/CustomerDetails";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, UserPlus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, UserPlus, X, Users } from "lucide-react";
 
 interface Customer {
   _id?: string;
@@ -201,14 +201,14 @@ const CustomerPage = () => {
   return (
     <div className="p-4 md:p-8 min-h-screen">
       <div className="max-w-7xl mx-auto">
-        <Card className="shadow-sm">
+        <Card className="shadow-sm border-slate-200 rounded-2xl">
 
           {/* Header */}
           <CardHeader>
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
               <div>
                 <CardTitle className="text-xl sm:text-2xl flex items-center gap-2">
-                  👥 Customers
+                  <Users className="h-6 w-6 text-indigo-600" /> Customers
                   {!isLoading && !error && (
                     <span className="text-sm font-normal text-muted-foreground">
                       ({sorted.length}{query ? ` of ${customers.length}` : ""})
@@ -325,20 +325,20 @@ const CustomerPage = () => {
                             <div className="flex items-center gap-3">
                               <button
                                 onClick={() => openDetail(c)}
-                                className="text-sm text-gray-600 font-medium hover:underline underline-offset-2"
+                                className="inline-flex h-8 items-center px-3 rounded-lg border text-xs font-medium transition-colors border-slate-200 text-slate-700 hover:bg-slate-50"
                               >
                                 View
                               </button>
                               <button
                                 onClick={() => openEdit(c)}
-                                className="text-sm text-blue-600 font-medium hover:underline underline-offset-2"
+                                className="inline-flex h-8 items-center px-3 rounded-lg border text-xs font-medium transition-colors border-slate-200 text-indigo-600 hover:bg-indigo-50"
                               >
                                 Edit
                               </button>
                               <button
                                 onClick={() => handleDelete(c._id!)}
                                 disabled={deletingId === c._id}
-                                className="text-sm text-red-600 font-medium hover:underline underline-offset-2 disabled:opacity-50"
+                                className="inline-flex h-8 items-center px-3 rounded-lg border text-xs font-medium transition-colors border-rose-100 text-rose-600 hover:bg-rose-50 disabled:opacity-50"
                               >
                                 {deletingId === c._id ? "Deleting…" : "Delete"}
                               </button>
@@ -368,20 +368,20 @@ const CustomerPage = () => {
                         <div className="flex gap-4 mt-3 text-xs font-medium">
                           <button
                             onClick={() => openDetail(c)}
-                            className="text-gray-600 hover:underline"
+                            className="inline-flex h-8 items-center px-3 rounded-lg border text-xs font-medium transition-colors border-slate-200 text-slate-700 hover:bg-slate-50"
                           >
                             View
                           </button>
                           <button
                             onClick={() => openEdit(c)}
-                            className="text-blue-600 hover:underline"
+                            className="inline-flex h-8 items-center px-3 rounded-lg border text-xs font-medium transition-colors border-slate-200 text-indigo-600 hover:bg-indigo-50"
                           >
                             Edit
                           </button>
                           <button
                             onClick={() => handleDelete(c._id!)}
                             disabled={deletingId === c._id}
-                            className="text-red-600 hover:underline disabled:opacity-50"
+                            className="inline-flex h-8 items-center px-3 rounded-lg border text-xs font-medium transition-colors border-rose-100 text-rose-600 hover:bg-rose-50 disabled:opacity-50"
                           >
                             {deletingId === c._id ? "Deleting…" : "Delete"}
                           </button>

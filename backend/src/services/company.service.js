@@ -58,6 +58,15 @@ export const createCustomerData = async (data, companyId, userId) => {
       companyId,
       userId,
     });
+  } else {
+    // e.g. a contact imported from the phone has no address yet: fill it in from this invoice
+    const updates = {};
+    if (!existingCustomer.customerAddress?.trim() && address.trim())
+      updates.customerAddress = address.trim();
+    if (!existingCustomer.customerName?.trim() && customerName)
+      updates.customerName = customerName;
+    if (Object.keys(updates).length)
+      await CustomerModel.updateOne({ _id: existingCustomer._id }, { $set: updates });
   }
 };
 
@@ -93,4 +102,58 @@ export const getCustomerByTenantId = async (userId) => {
       }
     }
   ]);
+};
+
+
+// ── Bulk import (phone contacts) ───────────────────────────────────────────────
+const toTenDigits = (p = "") => String(p).replace(/\D/g, "").slice(-10);
+const isIndianMobile = (p) => /^[6-9]\d{9}$/.test(p);
+const titleCase = (str = "") =>
+  str.trim().toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+
+export const importCustomersService = async (userId, contacts = []) => {
+  const company = await CompanyModel.findOne({ userId });
+  if (!company) throw new Error("Company not found for user " + userId);
+
+  const existing = await CustomerModel.find(
+    { userId, companyId: company._id },
+    "customerPhone",
+  ).lean();
+  const have = new Set(existing.map((c) => toTenDigits(c.customerPhone)));
+
+  const docs = [];
+  let duplicates = 0;
+  let invalid = 0;
+
+  for (const c of contacts) {
+    const phone = toTenDigits(c?.phone);
+    if (!isIndianMobile(phone)) {
+      invalid++;
+      continue;
+    }
+    if (have.has(phone)) {
+      duplicates++;
+      continue;
+    }
+    have.add(phone);
+    docs.push({
+      customerName: titleCase(c?.name || ""),
+      customerPhone: phone,
+      customerAddress: "",
+      source: "import",
+      companyId: company._id,
+      userId,
+    });
+  }
+
+  if (docs.length) await CustomerModel.insertMany(docs);
+  return { imported: docs.length, duplicates, invalid };
+};
+
+export const setCustomerOptOutService = async (userId, customerId, optOut) => {
+  return await CustomerModel.findOneAndUpdate(
+    { _id: customerId, userId },
+    { $set: { optOut: !!optOut } },
+    { new: true },
+  );
 };
