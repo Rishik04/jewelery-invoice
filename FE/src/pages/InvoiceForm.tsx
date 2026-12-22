@@ -486,7 +486,11 @@ const ModernInvoiceForm = () => {
     setFormData((prev) => {
       if (index !== null) {
         const items = [...prev.items];
-        items[index] = { ...items[index], [field]: value };
+        items[index] = {
+          ...items[index],
+          [field]: value,
+          ...(field === "description" ? { id: "" } : {}),
+        };
         return { ...prev, items };
       }
       if (subField) return { ...prev, [field]: { ...(prev as any)[field], [subField]: value } };

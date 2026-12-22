@@ -9,7 +9,6 @@ import {
   MessageCircle,
   Phone,
   Plus,
-  Printer,
   Scale,
   Search,
   Trash2,
@@ -21,12 +20,6 @@ import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -170,12 +163,6 @@ const InvoicePage = () => {
   const [month, setMonth] = useState(String(new Date().getMonth() + 1));
   const bulkDownloadMutation = useBulkDownloadInvoices();
 
-  // Inline PDF preview modal
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewInvoice, setPreviewInvoice] = useState<InvoiceSearchItem | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState("");
-
   const handleBulkDownload = () => {
     bulkDownloadMutation.mutate({ fy, month });
   };
@@ -240,30 +227,15 @@ const InvoicePage = () => {
     return { count: active.length, revenue, weight, cancelled };
   }, [isFiltering, filteredInvoices, indexData]);
 
-  const closePreview = () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(null);
-    setPreviewInvoice(null);
-    setPreviewError("");
-  };
-
   const handleInvoicePreview = async (inv: InvoiceSearchItem) => {
-    setPreviewInvoice(inv);
-    setPreviewError("");
-    setPreviewLoading(true);
     try {
       const res = await API.get(`/invoice/${inv._id}/view`, { responseType: "blob" });
       const blob = new Blob([res.data], { type: "application/pdf" });
       const url = window.URL.createObjectURL(blob);
-      setPreviewUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return url;
-      });
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
     } catch (err) {
       console.error("Failed to open invoice", err);
-      setPreviewError("Could not load invoice PDF. Try downloading it instead.");
-    } finally {
-      setPreviewLoading(false);
     }
   };
 
@@ -282,23 +254,6 @@ const InvoicePage = () => {
     } catch (err) {
       console.error("Download failed", err);
     }
-  };
-
-  const handlePrintFromPreview = () => {
-    if (!previewUrl) return;
-    const iframe = document.createElement("iframe");
-    iframe.style.cssText = "position:fixed;width:0;height:0;border:0;opacity:0;";
-    iframe.src = previewUrl;
-    document.body.appendChild(iframe);
-    iframe.onload = () => {
-      try {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-      } catch {
-        window.open(previewUrl, "_blank");
-      }
-      setTimeout(() => document.body.removeChild(iframe), 60_000);
-    };
   };
 
   const newInvoicePath = company?._id ? `/${company._id}/invoice` : "/dashboard";
@@ -850,51 +805,6 @@ const InvoicePage = () => {
           </CardContent>
         </Card>
       </div>
-
-      {/* Inline PDF Preview Dialog */}
-      <Dialog open={!!previewInvoice} onOpenChange={(open) => { if (!open) closePreview(); }}>
-        <DialogContent className="max-w-4xl w-[95vw] h-[85vh] flex flex-col p-4">
-          <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0 pr-6">
-            <div>
-              <DialogTitle className="text-base sm:text-lg">
-                {previewInvoice?.invoiceNumber}
-                {previewInvoice?.customerName ? ` · ${previewInvoice.customerName}` : ""}
-              </DialogTitle>
-              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                ₹{fmtINR(previewInvoice?.totalAmount)}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {previewInvoice && (
-                <Button variant="outline" size="sm" onClick={() => handleDownload(previewInvoice)}>
-                  <Download className="h-3.5 w-3.5 mr-1.5" /> Download
-                </Button>
-              )}
-              {previewUrl && (
-                <Button size="sm" onClick={handlePrintFromPreview}>
-                  <Printer className="h-3.5 w-3.5 mr-1.5" /> Print
-                </Button>
-              )}
-            </div>
-          </DialogHeader>
-          <div className="flex-1 min-h-0 mt-3 rounded-xl overflow-hidden border bg-slate-100 flex items-center justify-center">
-            {previewLoading ? (
-              <p className="text-sm text-slate-500">Loading PDF preview…</p>
-            ) : previewError ? (
-              <div className="text-center p-6 space-y-2">
-                <p className="text-sm text-rose-600">{previewError}</p>
-                {previewInvoice && (
-                  <Button size="sm" variant="outline" onClick={() => handleDownload(previewInvoice)}>
-                    Download PDF
-                  </Button>
-                )}
-              </div>
-            ) : previewUrl ? (
-              <iframe src={previewUrl} title="Invoice preview" className="w-full h-full border-0" />
-            ) : null}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <ConfirmDialog
         open={!!selectedInvoice && category === "CANCEL"}
