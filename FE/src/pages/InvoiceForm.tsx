@@ -4,56 +4,116 @@ import { useCreateInvoice, usePrintInvoice } from "@/features/invoice/useInvoice
 import { useProducts } from "@/features/product/useProduct";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowLeft, Building2, Calculator, Calendar, Check, ChevronRight,
-  Coins, FileText, Hash, Home, MapPin, Phone, PlusCircle, Printer, Receipt,
-  Sparkles, Trash2, User,
+  AlertTriangle, Building2, Calendar, ChevronDown, Copy, Home, MapPin,
+  Phone, PlusCircle, Printer, Receipt, Search, Trash2, User, UserCheck,
 } from "lucide-react";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+
+// ─── Form fields ──────────────────────────────────────────────────────────────
+const NO_SPINNER =
+  "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
 export const InputField = React.memo(
   React.forwardRef<HTMLInputElement, any>(
-    ({ icon: Icon, type = "text", value, onChange, error, label, disabled, ...props }, ref) => (
-      <motion.div className="relative group">
-        <label className="text-sm font-medium text-slate-700 flex items-center gap-2 py-1">
-          {Icon && <Icon size={15} className="text-slate-400" />}{label}
-        </label>
-        <input
-          ref={ref}
-          type={type}
-          value={value ?? ""}
-          onChange={(e) => onChange(e.target.value)}
-          disabled={disabled}
-          className={`w-full px-3.5 py-2.5 text-sm border rounded-xl outline-none bg-white transition-shadow disabled:bg-slate-50 disabled:text-slate-500
-            focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100
-            ${error ? "border-red-300 bg-red-50" : "border-slate-300"}`}
-          {...props}
-        />
-        {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
-      </motion.div>
-    )
+    ({ icon: Icon, type = "text", value, onChange, error, label, disabled, suffix, hint, onFocus, className = "", ...props }, ref) => {
+      const id = useId();
+      const isNumber = type === "number";
+      return (
+        <div className={`relative ${className}`}>
+          {label && (
+            <label htmlFor={id} className="text-sm font-medium text-slate-700 flex items-center gap-1.5 mb-1.5">
+              {Icon && <Icon size={14} className="text-slate-400" />}
+              {label}
+            </label>
+          )}
+          <div className="relative">
+            <input
+              id={id}
+              ref={ref}
+              type={type}
+              value={value ?? ""}
+              onChange={(e) => onChange(e.target.value)}
+              onFocus={(e) => {
+                if (isNumber) e.target.select(); // typing replaces the existing value
+                onFocus?.(e);
+              }}
+              onWheel={isNumber ? (e) => (e.target as HTMLInputElement).blur() : undefined} // scrolling must never change a number
+              disabled={disabled}
+              aria-invalid={!!error}
+              className={`w-full h-11 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 border rounded-xl outline-none bg-white transition-shadow
+                disabled:bg-slate-50 disabled:text-slate-500
+                focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100
+                ${suffix ? "pr-10" : ""} ${isNumber ? NO_SPINNER : ""}
+                ${error ? "border-rose-300 bg-rose-50/50" : "border-slate-300"}`}
+              {...props}
+            />
+            {suffix && (
+              <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs font-medium text-slate-400">
+                {suffix}
+              </span>
+            )}
+          </div>
+          {error ? (
+            <p className="text-rose-600 text-xs mt-1.5">{error}</p>
+          ) : (
+            hint && <p className="text-slate-400 text-xs mt-1.5">{hint}</p>
+          )}
+        </div>
+      );
+    }
   )
 );
 
-export const SelectField = React.memo(
-  ({ icon: Icon, value, onChange, options, placeholder, label }: any) => (
+export const SelectField = React.memo(({ icon: Icon, value, onChange, options, placeholder, label }: any) => {
+  const id = useId();
+  return (
     <div className="relative">
-      <label className="text-sm font-medium text-slate-700 flex items-center gap-2 py-1">
-        {Icon && <Icon size={15} className="text-slate-400" />}{label}
+      <label htmlFor={id} className="text-sm font-medium text-slate-700 flex items-center gap-1.5 mb-1.5">
+        {Icon && <Icon size={14} className="text-slate-400" />}
+        {label}
       </label>
-      <select value={value} onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3.5 py-2.5 pr-9 text-sm bg-white border border-slate-300 rounded-xl outline-none appearance-none cursor-pointer focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full h-11 px-3.5 pr-9 text-sm bg-white border border-slate-300 rounded-xl outline-none appearance-none cursor-pointer focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+      >
         <option value="">{placeholder}</option>
-        {options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {options.map((o: any) => (
+          <option key={o.value} value={o.value}>{o.label}</option>
+        ))}
       </select>
-      <ChevronRight size={16} className="pointer-events-none absolute right-3.5 bottom-3 rotate-90 text-slate-400" />
+      <ChevronDown size={16} className="pointer-events-none absolute right-3.5 bottom-3.5 text-slate-400" />
     </div>
-  )
+  );
+});
+
+// Two-option toggle (Gold | Silver, % | ₹)
+const Segmented = ({ value, onChange, options, className = "" }: any) => (
+  <div className={`flex h-11 p-1 rounded-xl bg-slate-100 ${className}`} role="group">
+    {options.map((o: any) => (
+      <button
+        key={o.value}
+        type="button"
+        onClick={() => onChange(o.value)}
+        aria-pressed={value === o.value}
+        className={`flex-1 px-3 rounded-lg text-sm font-medium transition-colors ${
+          value === o.value ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500 hover:text-slate-700"
+        }`}
+      >
+        {o.label}
+      </button>
+    ))}
+  </div>
 );
 
-const TYPE_TO_CATEGORY: Record<string, string> = {
-  G: "GOLD", S: "SILVER"
-};
+const FieldLabel = ({ children }: { children: React.ReactNode }) => (
+  <p className="text-sm font-medium text-slate-700 mb-1.5">{children}</p>
+);
+
+// ─── Product search ───────────────────────────────────────────────────────────
+const TYPE_TO_CATEGORY: Record<string, string> = { G: "GOLD", S: "SILVER" };
 
 const DescriptionInput = ({ value, onChange, typ, onProductSelect, error, ref }: any) => {
   const [search, setSearch] = useState(value || "");
@@ -61,8 +121,8 @@ const DescriptionInput = ({ value, onChange, typ, onProductSelect, error, ref }:
   const category = TYPE_TO_CATEGORY[typ] || typ;
   const { data: products = [] } = useProducts(category);
 
-  const filtered = useMemo(() =>
-    !search ? products : products.filter((p: any) => p.name.toLowerCase().includes(search.toLowerCase())),
+  const filtered = useMemo(
+    () => (!search ? products : products.filter((p: any) => p.name.toLowerCase().includes(search.toLowerCase()))),
     [search, products]
   );
 
@@ -75,39 +135,47 @@ const DescriptionInput = ({ value, onChange, typ, onProductSelect, error, ref }:
 
   return (
     <div className="relative w-full">
-      <InputField label="Description" icon={FileText} placeholder="Product description" value={search}
+      <InputField
+        label="Product"
+        icon={Search}
+        placeholder="Search and pick a product, e.g. Chain"
+        value={search}
+        error={error}
+        autoComplete="off"
         onChange={(v: string) => { setSearch(v); onChange(v); setShowDropdown(true); }}
         onFocus={() => setShowDropdown(true)}
         ref={ref}
         onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
       />
-      {error && (
-        <p className="text-red-500 text-xs mt-1">
-          {error}
-        </p>
-      )}
-      {showDropdown && filtered.length > 0 && (
-        <div className="absolute top-full mt-1 left-0 w-full bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-40 overflow-y-auto">
-          {filtered.map((p: any) => (
-            <div key={p._id} onMouseDown={(e) => { e.preventDefault(); handleSelect(p); }}
-              className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm flex justify-between items-center">
-              <span>{p.name}</span>
-              {p.karat && (
-                <span className="text-xs font-mono font-bold text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded">
-                  {p.karat}
-                </span>
-              )}
-            </div>
-          ))}
+      {showDropdown && (
+        <div className="absolute top-full mt-1 left-0 w-full bg-white border border-slate-200 rounded-xl shadow-lg z-50 max-h-56 overflow-y-auto">
+          {filtered.length === 0 ? (
+            <p className="px-3.5 py-3 text-sm text-slate-500">No product found. Add it from the Products page first.</p>
+          ) : (
+            filtered.map((p: any) => (
+              <div
+                key={p._id}
+                onMouseDown={(e) => { e.preventDefault(); handleSelect(p); }}
+                className="px-3.5 py-2.5 hover:bg-indigo-50 cursor-pointer text-sm flex justify-between items-center"
+              >
+                <span className="text-slate-800">{p.name}</span>
+                {p.karat && (
+                  <span className="text-xs font-semibold text-amber-700 bg-amber-50 ring-1 ring-amber-200 px-2 py-0.5 rounded-full">
+                    {p.karat}
+                  </span>
+                )}
+              </div>
+            ))
+          )}
         </div>
       )}
     </div>
   );
 };
 
+// ─── Customer autocomplete ────────────────────────────────────────────────────
 const fmtWeight = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 3 });
 const fmtMoney = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
 const toTenDigits = (p: any = "") => String(p).replace(/\D/g, "").slice(-10);
 
 interface CustomerSuggestion { name: string; phone: string; address: string }
@@ -122,7 +190,6 @@ const CustomerSuggestInput = ({ field, label, icon, placeholder, value, error, o
   const matches: CustomerSuggestion[] = useMemo(() => {
     const q = String(value ?? "").trim();
     const digits = q.replace(/\D/g, "");
-    // wait for a few characters so the list is useful, not a wall of everyone
     if (field === "phone" ? digits.length < 3 : q.length < 2) return [];
     const lower = q.toLowerCase();
 
@@ -138,10 +205,7 @@ const CustomerSuggestInput = ({ field, label, icon, placeholder, value, error, o
       const key = phone || name.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      hits.push({
-        s: { name, phone, address: String(c.customerAddress ?? "") },
-        rank: at === 0 ? 0 : 1, // starts-with matches first
-      });
+      hits.push({ s: { name, phone, address: String(c.customerAddress ?? "") }, rank: at === 0 ? 0 : 1 });
     }
     return hits.sort((a, b) => a.rank - b.rank).slice(0, 6).map((h) => h.s);
   }, [value, customers, field]);
@@ -164,14 +228,16 @@ const CustomerSuggestInput = ({ field, label, icon, placeholder, value, error, o
       <InputField
         label={label} icon={icon} placeholder={placeholder} value={value} error={error} ref={inputRef}
         autoComplete="off"
-        onChange={(v: string) => { onChange(v); setOpen(true); setActive(0); }}
+        inputMode={field === "phone" ? "numeric" : undefined}
+        maxLength={field === "phone" ? 10 : undefined}
+        onChange={(v: string) => { onChange(field === "phone" ? v.replace(/\D/g, "") : v); setOpen(true); setActive(0); }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={onKeyDown}
       />
       {open && matches.length > 0 && (
-        <div role="listbox" className="absolute top-full mt-1 left-0 w-full bg-white border border-gray-200 rounded-xl shadow-lg z-50 max-h-64 overflow-y-auto">
-          <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-gray-400">Existing customers</p>
+        <div role="listbox" className="absolute top-full mt-1 left-0 w-full bg-white border border-slate-200 rounded-xl shadow-lg z-50 max-h-64 overflow-y-auto">
+          <p className="px-3.5 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Existing customers</p>
           {matches.map((c, i) => (
             <div
               key={c.phone + c.name}
@@ -179,13 +245,13 @@ const CustomerSuggestInput = ({ field, label, icon, placeholder, value, error, o
               aria-selected={i === active}
               onMouseDown={(e) => { e.preventDefault(); pick(c); }}
               onMouseEnter={() => setActive(i)}
-              className={`px-3 py-2 cursor-pointer text-sm ${i === active ? "bg-blue-50" : "hover:bg-blue-50"}`}
+              className={`px-3.5 py-2.5 cursor-pointer text-sm ${i === active ? "bg-indigo-50" : ""}`}
             >
               <div className="flex justify-between items-center gap-3">
-                <span className="font-medium text-gray-800 truncate">{c.name || "(no name)"}</span>
-                <span className="text-xs font-mono text-gray-500 shrink-0">{c.phone}</span>
+                <span className="font-medium text-slate-900 truncate">{c.name || "(no name)"}</span>
+                <span className="text-xs font-mono text-slate-500 shrink-0">{c.phone}</span>
               </div>
-              <p className="text-xs text-gray-400 truncate">{c.address || "No address saved yet"}</p>
+              <p className="text-xs text-slate-400 truncate">{c.address || "No address saved yet"}</p>
             </div>
           ))}
         </div>
@@ -194,16 +260,41 @@ const CustomerSuggestInput = ({ field, label, icon, placeholder, value, error, o
   );
 };
 
+// ─── Form model ───────────────────────────────────────────────────────────────
 const EMPTY_ITEM = { type: "G", id: "", description: "", hsnCode: "7113", purity: "", grossWeight: 0, netWeight: 0, rate: 0, makingCharges: 0, otherCharges: 0, makingChargesType: "PERCENT" };
 
+// Amount for a single item, same formula as the invoice total
+const itemAmounts = (item: any) => {
+  const w = Number(item.netWeight) || 0;
+  const r = Number((Number(item.rate) / 10).toFixed(2)) || 0;
+  const mc = Number(item.makingCharges) || 0;
+  const base = w * r;
+  const making = item.makingChargesType === "FLAT" ? mc : (base * mc) / 100;
+  const other = Number(item.otherCharges) || 0;
+  return { base, making, other };
+};
+
+const Card = ({ title, subtitle, right, children }: any) => (
+  <section className="bg-white rounded-2xl border border-slate-200 shadow-sm">
+    <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-5">
+      <div>
+        <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+        {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
+      </div>
+      {right}
+    </div>
+    <div className="p-5 sm:p-6">{children}</div>
+  </section>
+);
+
 const ModernInvoiceForm = () => {
-  const [step, setStep] = useState(1);
   const createInvoiceMutation = useCreateInvoice();
   const printInvoiceMutation = usePrintInvoice();
   const { data: selectedCompany, isLoading, error } = useCompany();
   const navigate = useNavigate();
   const [errors, setErrors] = useState<any>({});
   const [filledFrom, setFilledFrom] = useState(""); // name of the existing customer used to autofill
+  const [showCompany, setShowCompany] = useState(false);
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const [formData, setFormData] = useState({
@@ -238,7 +329,7 @@ const ModernInvoiceForm = () => {
   };
 
   const handleInputChange = React.useCallback((field: string, value: any, index: number | null = null, subField: string | null = null) => {
-    setFormData(prev => {
+    setFormData((prev) => {
       if (index !== null) {
         const items = [...prev.items];
         items[index] = { ...items[index], [field]: value };
@@ -249,71 +340,53 @@ const ModernInvoiceForm = () => {
     });
   }, []);
 
-  const validateStep = () => {
+  // Validates the whole form (customer + items) and jumps to the first problem
+  const validateAll = () => {
     const e: any = {};
-    if (step === 1) {
-      if (!formData.customer.name?.trim()) e["customer.name"] = "Customer name is required";
-      if (!formData.customer.phone?.trim()) {
-        e["customer.phone"] = "Phone is required";
-      } else if (!/^\d{10}$/.test(formData.customer.phone)) {
-        e["customer.phone"] = "Enter valid 10-digit phone";
-      }
-      if (!formData.customer.address?.trim()) e["customer.address"] = "Address is required";
-      if (!formData.date) e["date"] = "Date is required";
+    if (!formData.customer.name?.trim()) e["customer.name"] = "Customer name is required";
+    if (!formData.customer.phone?.trim()) {
+      e["customer.phone"] = "Phone is required";
+    } else if (!/^\d{10}$/.test(formData.customer.phone)) {
+      e["customer.phone"] = "Enter valid 10-digit phone";
     }
-    if (step === 2) {
-      formData.items.forEach((item, index) => {
-        if (!item.id?.trim()) e[`items.${index}.description`] = "Please select the valid product"
-        // if (!item.description?.trim()) e[`items.${index}.description`] = "Description required";
-        if (!item.netWeight || Number(item.netWeight) <= 0)
-          e[`items.${index}.netWeight`] = "Valid weight required";
-        if (!item.rate || Number(item.rate) <= 0)
-          e[`items.${index}.rate`] = "Valid rate required";
-        if (item.makingCharges < 0) {
-          e[`items.${index}.makingCharges`] =
-            item.makingChargesType === "FLAT"
-              ? "Invalid amount"
-              : "Invalid %";
-        }
-        if (item.otherCharges < 0)
-          e[`items.${index}.otherCharges`] = "Invalid amount";
-      });
-      if (formData.items.length === 0) {
-        e["items"] = "At least one item required";
-      }
-    }
-    setErrors(e); if (Object.keys(e).length > 0) {
-      const firstKey = Object.keys(e)[0];
+    if (!formData.customer.address?.trim()) e["customer.address"] = "Address is required";
+    if (!formData.date) e["date"] = "Date is required";
 
-      const el = inputRefs.current[firstKey];
+    formData.items.forEach((item, index) => {
+      if (!item.id?.trim()) e[`items.${index}.description`] = "Please pick a product from the list";
+      if (!item.netWeight || Number(item.netWeight) <= 0) e[`items.${index}.netWeight`] = "Enter net weight";
+      if (!item.rate || Number(item.rate) <= 0) e[`items.${index}.rate`] = "Enter rate";
+      if (item.makingCharges < 0) e[`items.${index}.makingCharges`] = item.makingChargesType === "FLAT" ? "Invalid amount" : "Invalid %";
+      if (item.otherCharges < 0) e[`items.${index}.otherCharges`] = "Invalid amount";
+    });
+    if (formData.items.length === 0) e["items"] = "At least one item required";
+
+    setErrors(e);
+    const keys = Object.keys(e);
+    if (keys.length > 0) {
+      const el = inputRefs.current[keys[0]];
       el?.focus();
       el?.scrollIntoView({ behavior: "smooth", block: "center" });
-
       return false;
     }
-
     return true;
   };
 
-  const addItem = () => setFormData(prev => ({ ...prev, items: [...prev.items, { ...EMPTY_ITEM }] }));
-  const removeItem = (i: number) => setFormData(prev => ({ ...prev, items: prev.items.filter((_, idx) => idx !== i) }));
+  const addItem = () => setFormData((prev) => ({ ...prev, items: [...prev.items, { ...EMPTY_ITEM }] }));
+  const duplicateItem = (i: number) =>
+    setFormData((prev) => {
+      const items = [...prev.items];
+      items.splice(i + 1, 0, { ...items[i] });
+      return { ...prev, items };
+    });
+  const removeItem = (i: number) => setFormData((prev) => ({ ...prev, items: prev.items.filter((_, idx) => idx !== i) }));
 
   const { subtotal, sgst, cgst, total, otherCharges } = useMemo(() => {
     const sub = formData.items.reduce((acc, item) => {
-      const w = Number(item.netWeight) || 0;
-      const r = Number((Number(item.rate) / 10).toFixed(2)) || 0;
-      const mc = Number(item.makingCharges) || 0;
-      const base = w * r;
-      const makingAmount =
-        item.makingChargesType === "FLAT"
-          ? mc
-          : (base * mc) / 100;
-      return acc + base + makingAmount;
+      const { base, making } = itemAmounts(item);
+      return acc + base + making;
     }, 0);
-    const other = formData.items.reduce((acc, item) => {
-      const oc = Number(item.otherCharges) || 0;
-      return acc + oc;
-    }, 0);
+    const other = formData.items.reduce((acc, item) => acc + (Number(item.otherCharges) || 0), 0);
     const s = parseFloat((sub * 0.015).toFixed(2));
     return { subtotal: parseFloat(sub.toFixed(2)), cgst: s, sgst: s, total: parseFloat((sub + s * 2 + other).toFixed(2)), otherCharges: other };
   }, [formData.items]);
@@ -326,13 +399,11 @@ const ModernInvoiceForm = () => {
     formData.items.forEach((item, idx) => {
       const g = Number(item.grossWeight) || 0;
       const w = Number(item.netWeight) || 0;
-      const r = Number((Number(item.rate) / 10).toFixed(2)) || 0;
-      const mc = Number(item.makingCharges) || 0;
-      const base = w * r;
+      const a = itemAmounts(item);
       gross += g;
       net += w;
-      metalValue += base;
-      making += item.makingChargesType === "FLAT" ? mc : (base * mc) / 100;
+      metalValue += a.base;
+      making += a.making;
       if (w > 0) {
         filled++;
         const label = [item.type === "S" ? "Silver" : "Gold", item.purity].filter(Boolean).join(" ");
@@ -355,395 +426,386 @@ const ModernInvoiceForm = () => {
     };
   }, [formData.items]);
 
+  const buildPayload = () => ({
+    ...formData,
+    items: formData.items.map((i) => ({
+      ...i,
+      weight: Number(i.netWeight),
+      quantity: 1,
+      rate: Number(i.rate),
+      makingCharges: Number(i.makingCharges),
+      otherCharges: Number(i.otherCharges),
+    })),
+  });
+
   const handleSubmit = async () => {
-    if (!validateStep()) return;
-    const payload = {
-      ...formData,
-      items: formData.items.map(i => ({
-        ...i,
-        weight: Number(i.netWeight),
-        quantity: 1,
-        rate: Number(i.rate),
-        makingCharges: Number(i.makingCharges),
-        otherCharges: Number(i.otherCharges),
-      })),
-    };
+    if (!validateAll()) return;
     try {
-      await createInvoiceMutation.mutateAsync(payload);
+      await createInvoiceMutation.mutateAsync(buildPayload());
     } catch (err) {
       console.error(err);
     }
-  };
-  const buildPayload = () => {
-    const payload = {
-      ...formData,
-      items: formData.items.map(i => ({
-        ...i,
-        weight: Number(i.netWeight),
-        quantity: 1,
-        rate: Number(i.rate),
-        makingCharges: Number(i.makingCharges),
-        otherCharges: Number(i.otherCharges),
-      })),
-    }
-    return payload;
   };
 
   const handlePrint = async () => {
-    if (!validateStep()) return;
+    if (!validateAll()) return;
     try {
-      const payload = buildPayload()
-      await printInvoiceMutation.mutateAsync(payload);
+      await printInvoiceMutation.mutateAsync(buildPayload());
     } catch (err) {
       console.error(err);
     }
   };
 
-  const STEP_LABELS = ["Customer", "Items"];
-  const StepIndicator = ({ currentStep, totalSteps }: any) => (
-    <div className="flex items-center justify-center mb-8">
-      {[...Array(totalSteps)].map((_, i) => (
-        <React.Fragment key={i}>
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold text-sm
-                ${i + 1 <= currentStep ? "bg-indigo-600 text-white" : "bg-slate-200 text-slate-500"}`}>
-              {i + 1 < currentStep ? <Check size={15} /> : i + 1}
-            </div>
-            <span className={`text-sm font-medium ${i + 1 <= currentStep ? "text-slate-900" : "text-slate-400"}`}>{STEP_LABELS[i]}</span>
-          </div>
-          {i < totalSteps - 1 && (
-            <div className={`w-16 h-0.5 mx-3 rounded ${i + 1 < currentStep ? "bg-indigo-600" : "bg-slate-200"}`} />
-          )}
-        </React.Fragment>
-      ))}
+  const busy = createInvoiceMutation.isPending || printInvoiceMutation.isPending;
+  const errorCount = Object.keys(errors).length;
+
+  const formattedAddress =
+    typeof selectedCompany?.address === "string"
+      ? selectedCompany.address
+      : [selectedCompany?.address?.street, selectedCompany?.address?.city, selectedCompany?.address?.state].filter(Boolean).join(", ");
+
+  if (isLoading) return <div className="flex justify-center items-center h-screen text-slate-500">Loading company...</div>;
+  if (error) return <div className="flex justify-center items-center h-screen text-rose-600">Failed to load company data</div>;
+
+  // Download + Print buttons (shown in the summary panel on desktop and in the bottom bar on phones)
+  const Actions = ({ compact = false }: { compact?: boolean }) => (
+    <div className={`flex gap-2 ${compact ? "" : "flex-col sm:flex-row lg:flex-col xl:flex-row"}`}>
+      <button
+        onClick={handleSubmit}
+        disabled={busy}
+        className={`inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-60 transition-colors ${compact ? "" : "flex-1"}`}
+      >
+        {createInvoiceMutation.isPending ? (
+          <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Generating…</>
+        ) : (
+          <><Receipt size={17} /> Download</>
+        )}
+      </button>
+      <button
+        onClick={handlePrint}
+        disabled={busy}
+        className={`inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 disabled:opacity-60 transition-colors ${compact ? "" : "flex-1"}`}
+      >
+        {printInvoiceMutation.isPending ? (
+          <><span className="w-4 h-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin" /> Opening…</>
+        ) : (
+          <><Printer size={17} /> Print</>
+        )}
+      </button>
     </div>
   );
 
-  const formattedAddress = typeof selectedCompany?.address === "string"
-    ? selectedCompany.address
-    : [selectedCompany?.address?.street, selectedCompany?.address?.city, selectedCompany?.address?.state].filter(Boolean).join(", ");
-
-  if (isLoading) return <div className="flex justify-center items-center h-screen">Loading company...</div>;
-  if (error) return <div className="flex justify-center items-center h-screen text-red-500">Failed to load company data</div>;
-
-  const stepVariants = {
-    hidden: { opacity: 0, x: 50 }, visible: { opacity: 1, x: 0, transition: { duration: 0.4 } },
-    exit: { opacity: 0, x: -50, transition: { duration: 0.3 } },
-  };
+  const summaryRows: [string, number][] = [
+    ["Metal value", stats.metalValue],
+    [stats.making > 0 && stats.metalValue > 0 ? `Making (${stats.makingPct.toFixed(1)}% of metal)` : "Making charges", stats.making],
+    ["Subtotal", subtotal],
+    ["CGST (1.5%)", cgst],
+    ["SGST (1.5%)", sgst],
+    ["Other charges", otherCharges],
+  ];
 
   return (
-    <div className="min-h-screen p-4 relative overflow-hidden">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="relative z-10 max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-8">
+    <div className="p-4 sm:p-6 lg:p-8 pb-28 lg:pb-8">
+      <div className="max-w-7xl mx-auto">
+        {/* Page header */}
+        <div className="flex items-start justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Create Invoice</h1>
-            <p className="text-slate-500 mt-1">Generate GST-compliant invoices for your jewellery business</p>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">New Invoice</h1>
+            <p className="text-slate-500 mt-1 text-sm sm:text-base">GST invoice for your jewellery business</p>
           </div>
-          <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => navigate("/dashboard")}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm font-medium hover:bg-slate-50">
-            <Home size={16} /> Dashboard
-          </motion.button>
+          <button
+            onClick={() => navigate("/dashboard")}
+            className="inline-flex items-center gap-2 h-10 px-4 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm font-medium hover:bg-slate-50 shrink-0"
+          >
+            <Home size={15} /> <span className="hidden sm:inline">Dashboard</span>
+          </button>
         </div>
 
-        {/* Company card */}
-        {selectedCompany && (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-            className="bg-white rounded-2xl border border-slate-200 p-5 mb-6 shadow-sm">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-11 h-11 bg-indigo-600 rounded-xl flex items-center justify-center">
-                <Building2 className="text-white" size={22} />
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
+          {/* ───────── Left: the form ───────── */}
+          <div className="space-y-6 min-w-0">
+            {/* Company strip */}
+            {selectedCompany && (
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setShowCompany((v) => !v)}
+                  className="w-full flex items-center gap-3 px-5 py-3.5 text-left"
+                  aria-expanded={showCompany}
+                >
+                  <span className="w-9 h-9 shrink-0 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                    <Building2 size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs text-slate-500">Billing as</span>
+                    <span className="block font-semibold text-slate-900 truncate">
+                      {selectedCompany.name}
+                      {selectedCompany.gstin && <span className="font-normal text-slate-500"> · GSTIN {selectedCompany.gstin}</span>}
+                    </span>
+                  </span>
+                  <span className="text-xs text-indigo-600 font-medium flex items-center gap-1 shrink-0">
+                    {showCompany ? "Hide" : "Details"}
+                    <ChevronDown size={14} className={`transition-transform ${showCompany ? "rotate-180" : ""}`} />
+                  </span>
+                </button>
+                {showCompany && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm px-5 pb-4 pt-1 border-t border-slate-100">
+                    <div className="space-y-1 pt-3">
+                      <p><span className="font-medium text-slate-700">Hallmark:</span> {selectedCompany.hallMarkNumber}</p>
+                      <p><span className="font-medium text-slate-700">Email:</span> {selectedCompany.email}</p>
+                    </div>
+                    <div className="space-y-1 pt-3">
+                      <p><span className="font-medium text-slate-700">Address:</span> {formattedAddress}</p>
+                      <p><span className="font-medium text-slate-700">Phone:</span> {selectedCompany.phone?.join(", ")}</p>
+                    </div>
+                    <div className="space-y-1 pt-3">
+                      <p><span className="font-medium text-slate-700">Bank:</span> {selectedCompany.bank?.bankName}</p>
+                      <p><span className="font-medium text-slate-700">A/C:</span> {selectedCompany.bank?.accountNumber}</p>
+                      <p><span className="font-medium text-slate-700">IFSC:</span> {selectedCompany.bank?.ifsc}</p>
+                    </div>
+                  </div>
+                )}
               </div>
-              <div>
-                <h3 className="text-lg font-semibold text-slate-900">{selectedCompany.name}</h3>
-                <p className="text-slate-500 text-sm">Invoice will be generated for this company</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-              <div className="space-y-1">
-                <p><span className="font-semibold">GSTIN:</span> {selectedCompany.gstin}</p>
-                <p><span className="font-semibold">Hallmark:</span> {selectedCompany.hallMarkNumber}</p>
-                <p><span className="font-semibold">Email:</span> {selectedCompany.email}</p>
-              </div>
-              <div className="space-y-1">
-                <p><span className="font-semibold">Address:</span> {formattedAddress}</p>
-                <p><span className="font-semibold">Phone:</span> {selectedCompany.phone?.join(", ")}</p>
-              </div>
-              <div className="space-y-1">
-                <p><span className="font-semibold">Bank:</span> {selectedCompany.bank?.bankName}</p>
-                <p><span className="font-semibold">A/C:</span> {selectedCompany.bank?.accountNumber}</p>
-                <p><span className="font-semibold">IFSC:</span> {selectedCompany.bank?.ifsc}</p>
-              </div>
-            </div>
-          </motion.div>
-        )}
+            )}
 
-        {/* Form */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-5 sm:p-8">
-            <StepIndicator currentStep={step} totalSteps={2} />
-
-            {/* Mutation error */}
+            {/* Server error */}
             {createInvoiceMutation.error && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm text-center">
+              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm flex items-center gap-2">
+                <AlertTriangle size={16} className="shrink-0" />
                 {(createInvoiceMutation.error as any)?.response?.data?.message || "Failed to generate invoice"}
               </div>
             )}
 
-            <AnimatePresence mode="wait">
-              {step === 1 && (
-                <motion.div key="step1" variants={stepVariants} initial="hidden" animate="visible" exit="exit">
-                  <div className="text-center mb-8">
-                    <h2 className="text-2xl font-semibold text-slate-900 mb-1">Customer Information</h2>
-                    <p className="text-gray-500">Enter customer details for this invoice</p>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
-                    <CustomerSuggestInput field="name" label="Customer Name" icon={User} placeholder="Ramesh Sharma" value={formData.customer.name} error={errors["customer.name"]} onChange={(v: string) => { setFilledFrom(""); handleInputChange("customer", v, null, "name"); }} onPick={handleCustomerPick} inputRef={setRef("customer.name")} />
-                    <CustomerSuggestInput field="phone" label="Phone" icon={Phone} placeholder="9876543210" value={formData.customer.phone} error={errors["customer.phone"]} onChange={(v: string) => { setFilledFrom(""); handleInputChange("customer", v, null, "phone"); }} onPick={handleCustomerPick} inputRef={setRef("customer.phone")} />
-                    <InputField label="Address" icon={MapPin} placeholder="123 MG Road, Mumbai" value={formData.customer.address} error={errors["customer.address"]} onChange={(v: string) => handleInputChange("customer", v, null, "address")} ref={setRef("customer.address")} />
-                    <InputField label="Invoice Date" icon={Calendar} type="date" value={formData.date} error={errors["customer.date"]} onChange={(v: string) => handleInputChange("date", v)} ref={setRef("customer.date")} />
-                    {filledFrom && (
-                      <p className="md:col-span-2 text-xs text-emerald-600 flex items-center gap-1.5 -mt-2">
-                        <Check size={14} /> Existing customer ({filledFrom}): details filled from your records. You can still edit them.
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex justify-center mt-8">
-                    <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => {
-                      if (validateStep()) setStep(2);
-                    }}
-                      className="flex items-center gap-2 px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-sm">
-                      Continue <ChevronRight size={20} />
-                    </motion.button>
-                  </div>
-                </motion.div>
-              )}
+            {/* Customer */}
+            <Card
+              title="Customer"
+              subtitle="Type a name or number. Existing customers fill in automatically."
+              right={
+                filledFrom ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200 rounded-full px-2.5 py-1 shrink-0">
+                    <UserCheck size={13} /> Existing customer
+                  </span>
+                ) : undefined
+              }
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4">
+                <CustomerSuggestInput field="name" label="Customer name" icon={User} placeholder="Ramesh Sharma" value={formData.customer.name} error={errors["customer.name"]} onChange={(v: string) => { setFilledFrom(""); handleInputChange("customer", v, null, "name"); }} onPick={handleCustomerPick} inputRef={setRef("customer.name")} />
+                <CustomerSuggestInput field="phone" label="Mobile number" icon={Phone} placeholder="9876543210" value={formData.customer.phone} error={errors["customer.phone"]} onChange={(v: string) => { setFilledFrom(""); handleInputChange("customer", v, null, "phone"); }} onPick={handleCustomerPick} inputRef={setRef("customer.phone")} />
+                <InputField className="sm:col-span-2" label="Address" icon={MapPin} placeholder="House / street, area, city" value={formData.customer.address} error={errors["customer.address"]} onChange={(v: string) => handleInputChange("customer", v, null, "address")} ref={setRef("customer.address")} />
+                <InputField label="Invoice date" icon={Calendar} type="date" value={formData.date} error={errors["date"]} onChange={(v: string) => handleInputChange("date", v)} ref={setRef("date")} />
+              </div>
+            </Card>
 
-              {step === 2 && (
-                <motion.div key="step2" variants={stepVariants} initial="hidden" animate="visible" exit="exit">
-                  <div className="text-center mb-8">
-                    <h2 className="text-2xl font-semibold text-slate-900 mb-1">Invoice Items</h2>
-                    <p className="text-gray-500">Add jewellery items to this invoice</p>
-                  </div>
-
-                  <div className="space-y-6">
-                    {formData.items.map((item, index) => (
-                      <motion.div key={index} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-                        className="bg-gray-50/80 rounded-xl p-6 border border-gray-200">
-                        <div className="flex justify-between items-center mb-4">
-                          <h4 className="font-semibold text-gray-800">Item {index + 1}</h4>
-                          {formData.items.length > 1 && (
-                            <motion.button whileTap={{ scale: 0.95 }} onClick={() => removeItem(index)}
-                              className="p-2 text-red-500 hover:bg-red-50 rounded-lg">
-                              <Trash2 size={16} />
-                            </motion.button>
-                          )}
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                          <SelectField label="Metal" icon={Coins} value={item.type} onChange={(v: string) => handleInputChange("type", v, index)}
-                            options={[{ value: "G", label: "Gold" }, { value: "S", label: "Silver" }]} placeholder="Select metal" />
-                          <DescriptionInput
-                            value={item.description}
-                            typ={item.type}
-                            onChange={(v: string) => handleInputChange("description", v, index)}
-                            error={errors[`items.${index}.description`]}
-                            ref={setRef(`items.${index}.description`)}
-                            onProductSelect={(product: any) => {
-                              handleInputChange("description", product.name, index);
-                              handleInputChange("id", product._id, index);
-                              if (product.karat) {
-                                handleInputChange("purity", product.karat, index);
-                              }
-                              // Auto-fill HSN from product
-                              if (product.hsnNumber) {
-                                handleInputChange("hsnCode", product.hsnNumber, index);
-                              }
-                            }}
-                          />
-                          <InputField label="HSN Code" icon={Hash} value={item.hsnCode} onChange={(v: string) => handleInputChange("hsnCode", v, index)} />
-                          <InputField label="Purity" icon={Sparkles} value={item.purity} onChange={(v: string) => handleInputChange("purity", v, index)} disabled={true} placeholder={"Auto-filled"}/>
-                          <InputField label="Gross Weight (g)" icon={Calculator} type="number" value={item.grossWeight} error={errors[`items.${index}.netWeight`]} onChange={(v: string) => handleInputChange("grossWeight", v, index)} ref={setRef(`items.${index}.netWeight`)} />
-                          <InputField label="Net Weight (g)" icon={Calculator} type="number" value={item.netWeight} error={errors[`items.${index}.netWeight`]} onChange={(v: string) => handleInputChange("netWeight", v, index)} ref={setRef(`items.${index}.netWeight`)} />
-                          <InputField label="Other Charges (₹)" icon={Calculator} type="number" value={item.otherCharges} error={errors[`items.${index}.otherCharges`]} onChange={(v: string) => handleInputChange("otherCharges", v, index)} ref={setRef(`items.${index}.otherCharges`)} />
-                          <InputField label="Rate / 10g (₹)" icon={Calculator} type="number" value={item.rate} error={errors[`items.${index}.rate`]} onChange={(v: string) => handleInputChange("rate", v, index)} ref={setRef(`items.${index}.rate`)} />
-                          <div className="flex flex-col gap-1">
-                            {/* ✅ Label */}
-                            <label className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                              <Calculator size={16} />
-                              Charge Type
-                            </label>
-
-                            {/* ✅ Compact toggle aligned with input height */}
-                            <div className="flex h-[42px] rounded-xl border border-slate-300 overflow-hidden bg-white">
-                              <button
-                                type="button"
-                                onClick={() => handleInputChange("makingChargesType", "PERCENT", index)}
-                                className={`flex-1 text-sm font-semibold transition-all
-        ${item.makingChargesType === "PERCENT"
-                                    ? "bg-indigo-600 text-white"
-                                    : "text-slate-600 hover:bg-slate-50"}`}
-                              >
-                                %
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => handleInputChange("makingChargesType", "FLAT", index)}
-                                className={`flex-1 text-sm font-semibold transition-all
-        ${item.makingChargesType === "FLAT"
-                                    ? "bg-indigo-600 text-white"
-                                    : "text-slate-600 hover:bg-slate-50"}`}
-                              >
-                                ₹
-                              </button>
+            {/* Items */}
+            <Card
+              title="Items"
+              subtitle={`${formData.items.length} ${formData.items.length === 1 ? "item" : "items"} on this invoice`}
+            >
+              <div className="space-y-4">
+                <AnimatePresence initial={false}>
+                  {formData.items.map((item, index) => {
+                    const a = itemAmounts(item);
+                    const lineTotal = a.base + a.making + a.other;
+                    const metalName = item.type === "S" ? "Silver" : "Gold";
+                    return (
+                      <motion.div
+                        key={index}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="rounded-xl border border-slate-200 bg-slate-50/60"
+                      >
+                        {/* Item header */}
+                        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-slate-200 bg-white rounded-t-xl">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="w-7 h-7 shrink-0 rounded-full bg-indigo-50 text-indigo-700 text-sm font-semibold flex items-center justify-center">
+                              {index + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-slate-900 truncate">{item.description || "New item"}</p>
+                              <p className="text-xs text-slate-500">{[metalName, item.purity].filter(Boolean).join(" · ")}</p>
                             </div>
                           </div>
-                          <InputField
-                            label={item.makingChargesType === "FLAT" ? "Making Charges (₹)" : "Making Charges (%)"}
-                            icon={Calculator}
-                            type="number"
-                            value={item.makingCharges}
-                            error={errors[`items.${index}.makingCharges`]}
-                            onChange={(v: string) => handleInputChange("makingCharges", v, index)}
-                          />
+                          <div className="flex items-center gap-1 shrink-0">
+                            <span className="text-sm font-semibold text-slate-900 tabular-nums mr-2">₹ {fmtMoney(lineTotal)}</span>
+                            <button type="button" title="Duplicate item" onClick={() => duplicateItem(index)} className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                              <Copy size={15} />
+                            </button>
+                            {formData.items.length > 1 && (
+                              <button type="button" title="Remove item" onClick={() => removeItem(index)} className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+                                <Trash2 size={15} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
 
+                        {/* Item fields */}
+                        <div className="p-4 sm:p-5 grid grid-cols-2 md:grid-cols-6 gap-x-4 gap-y-4">
+                          <div className="col-span-2 md:col-span-2">
+                            <FieldLabel>Metal</FieldLabel>
+                            <Segmented
+                              value={item.type}
+                              onChange={(v: string) => handleInputChange("type", v, index)}
+                              options={[{ value: "G", label: "Gold" }, { value: "S", label: "Silver" }]}
+                            />
+                          </div>
+                          <div className="col-span-2 md:col-span-4">
+                            <DescriptionInput
+                              value={item.description}
+                              typ={item.type}
+                              onChange={(v: string) => handleInputChange("description", v, index)}
+                              error={errors[`items.${index}.description`]}
+                              ref={setRef(`items.${index}.description`)}
+                              onProductSelect={(product: any) => {
+                                handleInputChange("description", product.name, index);
+                                handleInputChange("id", product._id, index);
+                                if (product.karat) handleInputChange("purity", product.karat, index);
+                                if (product.hsnNumber) handleInputChange("hsnCode", product.hsnNumber, index); // auto-fill HSN from product
+                              }}
+                            />
+                          </div>
+
+                          <InputField className="md:col-span-2" label="Gross weight" type="number" inputMode="decimal" suffix="g" placeholder="0" value={item.grossWeight || ""} onChange={(v: string) => handleInputChange("grossWeight", v, index)} />
+                          <InputField className="md:col-span-2" label="Net weight" type="number" inputMode="decimal" suffix="g" placeholder="0" value={item.netWeight || ""} error={errors[`items.${index}.netWeight`]} onChange={(v: string) => handleInputChange("netWeight", v, index)} ref={setRef(`items.${index}.netWeight`)} />
+                          <InputField className="col-span-2 md:col-span-2" label="Rate per 10 g" type="number" inputMode="decimal" suffix="₹" placeholder="0" value={item.rate || ""} error={errors[`items.${index}.rate`]} onChange={(v: string) => handleInputChange("rate", v, index)} ref={setRef(`items.${index}.rate`)} />
+
+                          <div className="col-span-2 md:col-span-3">
+                            <label className="text-sm font-medium text-slate-700 block mb-1.5">Making charges</label>
+                            <div className="flex gap-2">
+                              <InputField
+                                className="flex-1 min-w-0"
+                                type="number"
+                                inputMode="decimal"
+                                placeholder="0"
+                                aria-label="Making charges"
+                                value={item.makingCharges || ""}
+                                error={errors[`items.${index}.makingCharges`]}
+                                onChange={(v: string) => handleInputChange("makingCharges", v, index)}
+                                ref={setRef(`items.${index}.makingCharges`)}
+                              />
+                              <Segmented
+                                className="w-24 shrink-0"
+                                value={item.makingChargesType}
+                                onChange={(v: string) => handleInputChange("makingChargesType", v, index)}
+                                options={[{ value: "PERCENT", label: "%" }, { value: "FLAT", label: "₹" }]}
+                              />
+                            </div>
+                          </div>
+                          <InputField className="col-span-2 md:col-span-3" label="Other charges" type="number" inputMode="decimal" suffix="₹" placeholder="0" value={item.otherCharges || ""} error={errors[`items.${index}.otherCharges`]} onChange={(v: string) => handleInputChange("otherCharges", v, index)} ref={setRef(`items.${index}.otherCharges`)} />
+
+                          {/* HSN is filled from the product; only open this to change it */}
+                          <details className="col-span-2 md:col-span-6 group">
+                            <summary className="cursor-pointer text-xs text-slate-500 hover:text-slate-700 list-none flex items-center gap-1.5 select-none">
+                              <ChevronDown size={13} className="transition-transform group-open:rotate-180" />
+                              HSN {item.hsnCode || "—"}{item.purity ? ` · Purity ${item.purity}` : ""} (auto-filled from the product)
+                            </summary>
+                            <div className="grid grid-cols-2 gap-4 mt-3 max-w-md">
+                              <InputField label="HSN code" value={item.hsnCode} onChange={(v: string) => handleInputChange("hsnCode", v, index)} />
+                              <InputField label="Purity" value={item.purity} onChange={(v: string) => handleInputChange("purity", v, index)} disabled placeholder="Auto-filled" />
+                            </div>
+                          </details>
                         </div>
                       </motion.div>
-                    ))}
+                    );
+                  })}
+                </AnimatePresence>
 
-                    <motion.button whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }} onClick={addItem}
-                      className="w-full flex items-center justify-center gap-2 py-4 border-2 border-dashed border-gray-300 rounded-xl text-gray-600 hover:border-blue-400 hover:text-blue-600 transition-all">
-                      <PlusCircle size={20} /> Add Another Item
-                    </motion.button>
-                  </div>
-
-                  {/* Summary */}
-                  <div className="mt-8 bg-slate-50 rounded-xl p-5 sm:p-6 border border-slate-200">
-                    <h3 className="text-xl font-bold text-gray-800 mb-4 text-center">Invoice Summary</h3>
-
-                    {stats.warnings.length > 0 && (
-                      <div className="max-w-3xl mx-auto mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-sm">
-                        {stats.warnings.map((w) => <p key={w}>⚠ {w}</p>)}
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
-                      {/* Weights */}
-                      <div>
-                        <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-2">Weight</p>
-                        <div className="space-y-2 text-gray-700">
-                          <div className="flex justify-between"><span>Items:</span><span className="font-semibold">{stats.items}</span></div>
-                          <div className="flex justify-between"><span>Total Gross Weight:</span><span className="font-semibold">{fmtWeight(stats.gross)} g</span></div>
-                          <div className="flex justify-between text-lg font-bold text-gray-900"><span>Total Net Weight:</span><span>{fmtWeight(stats.net)} g</span></div>
-                          {stats.diff > 0 && (
-                            <div className="flex justify-between text-sm text-gray-500"><span>Gross − Net (stone / wastage):</span><span>{fmtWeight(stats.diff)} g</span></div>
-                          )}
-                        </div>
-                        {stats.groups.length > 1 && (
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {stats.groups.map((g) => (
-                              <span key={g.label} className="px-2.5 py-1 rounded-full bg-white border border-blue-100 text-xs text-gray-700">
-                                {g.label}: <b>{fmtWeight(g.net)} g</b>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Amounts */}
-                      <div>
-                        <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400 mb-2">Amount</p>
-                        <div className="space-y-2">
-                          {[
-                            ["Metal Value", stats.metalValue],
-                            [stats.making > 0 && stats.metalValue > 0 ? `Making (${stats.makingPct.toFixed(1)}% of metal)` : "Making", stats.making],
-                            ["Subtotal", subtotal],
-                            ["CGST (1.5%)", cgst],
-                            ["SGST (1.5%)", sgst],
-                            ["Other Charges", otherCharges],
-                          ].map(([label, val]) => (
-                            <div key={label as string} className={`flex justify-between ${label === "Subtotal" ? "text-gray-900 font-medium border-t border-blue-100 pt-2" : "text-gray-700"}`}>
-                              <span>{label}:</span><span className="font-semibold">₹ {fmtMoney(val as number)}</span>
-                            </div>
-                          ))}
-                          <div className="border-t-2 border-gray-300 pt-3 flex justify-between text-xl font-bold text-gray-900">
-                            <span>Total:</span><span>₹ {fmtMoney(total)}</span>
-                          </div>
-                          {stats.net > 0 && (
-                            <p className="text-xs text-gray-500 text-right">≈ ₹ {fmtMoney(total / stats.net)} per gram (all-in)</p>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2 sm:gap-4 justify-center mt-6 sm:mt-8 flex-wrap">
-
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      onClick={() => setStep(1)}
-                      className="flex items-center gap-1 sm:gap-2 px-4 sm:px-6 py-3 
-               text-sm sm:text-base
-               bg-slate-100 text-slate-700 font-medium rounded-xl hover:bg-slate-200"
-                    >
-                      <ArrowLeft size={16} className="sm:w-[18px] sm:h-[18px]" /> Back
-                    </motion.button>
-
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={handleSubmit}
-                      disabled={createInvoiceMutation.isPending || printInvoiceMutation.isPending}
-                      className="flex items-center gap-1 sm:gap-2 px-5 sm:px-7 py-3 
-               text-sm sm:text-base
-               bg-emerald-600 hover:bg-emerald-700 
-               text-white font-semibold rounded-xl shadow-sm disabled:opacity-50"
-                    >
-                      {createInvoiceMutation.isPending ? (
-                        <>
-                          <span className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          <span>Generating...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Receipt size={16} className="sm:w-[20px] sm:h-[20px]" />
-                          <span>Download</span>
-                        </>
-                      )}
-                    </motion.button>
-
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={handlePrint}
-                      disabled={createInvoiceMutation.isPending || printInvoiceMutation.isPending}
-                      className="flex items-center gap-1 sm:gap-2 px-5 sm:px-7 py-3 
-               text-sm sm:text-base
-               bg-indigo-600 hover:bg-indigo-700 
-               text-white font-semibold rounded-xl shadow-sm disabled:opacity-50"
-                    >
-                      {printInvoiceMutation.isPending ? (
-                        <>
-                          <span className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          <span>Opening...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Printer size={16} className="sm:w-[20px] sm:h-[20px]" />
-                          <span>Print</span>
-                        </>
-                      )}
-                    </motion.button>
-
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                <button
+                  type="button"
+                  onClick={addItem}
+                  className="w-full flex items-center justify-center gap-2 h-12 border-2 border-dashed border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50/40 transition-colors"
+                >
+                  <PlusCircle size={18} /> Add another item
+                </button>
+              </div>
+            </Card>
           </div>
+
+          {/* ───────── Right: live summary ───────── */}
+          <aside className="lg:sticky lg:top-20">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+              <h2 className="text-base font-semibold text-slate-900">Invoice summary</h2>
+
+              {stats.warnings.length > 0 && (
+                <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm space-y-1">
+                  {stats.warnings.map((w) => (
+                    <p key={w} className="flex items-start gap-2"><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {w}</p>
+                  ))}
+                </div>
+              )}
+
+              {/* Weight */}
+              <div className="mt-4 rounded-xl bg-slate-50 border border-slate-100 p-4">
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total net weight</p>
+                    <p className="text-3xl font-semibold text-slate-900 tabular-nums leading-tight">
+                      {fmtWeight(stats.net)} <span className="text-lg font-medium text-slate-500">g</span>
+                    </p>
+                  </div>
+                  <p className="text-xs text-slate-500 text-right">
+                    {stats.items} {stats.items === 1 ? "item" : "items"}
+                    {stats.gross > 0 && <><br />Gross {fmtWeight(stats.gross)} g</>}
+                  </p>
+                </div>
+                {stats.diff > 0 && (
+                  <p className="mt-2 text-xs text-slate-500">Stone / wastage: {fmtWeight(stats.diff)} g</p>
+                )}
+                {stats.groups.length > 1 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {stats.groups.map((g) => (
+                      <span key={g.label} className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-xs text-slate-700">
+                        {g.label}: <b className="font-semibold">{fmtWeight(g.net)} g</b>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Amounts */}
+              <dl className="mt-4 space-y-2.5 text-sm">
+                {summaryRows.map(([label, val]) => (
+                  <div key={label} className={`flex justify-between gap-4 ${label === "Subtotal" ? "pt-2.5 border-t border-slate-100 font-medium text-slate-900" : "text-slate-600"}`}>
+                    <dt>{label}</dt>
+                    <dd className="font-medium tabular-nums text-slate-900">₹ {fmtMoney(val)}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              <div className="mt-4 pt-4 border-t-2 border-slate-200 flex items-baseline justify-between">
+                <span className="text-sm font-semibold text-slate-700">Total</span>
+                <span className="text-2xl font-semibold text-slate-900 tabular-nums">₹ {fmtMoney(total)}</span>
+              </div>
+              {stats.net > 0 && (
+                <p className="mt-1 text-xs text-slate-500 text-right">≈ ₹ {fmtMoney(total / stats.net)} per gram, all-in</p>
+              )}
+
+              {errorCount > 0 && (
+                <p className="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-100 text-rose-700 text-sm flex items-center gap-2">
+                  <AlertTriangle size={15} className="shrink-0" />
+                  Please fix {errorCount} highlighted {errorCount === 1 ? "field" : "fields"}.
+                </p>
+              )}
+
+              <div className="mt-5 hidden lg:block">
+                <Actions />
+              </div>
+            </div>
+          </aside>
         </div>
-      </motion.div >
-    </div >
+      </div>
+
+      {/* Phones: total + actions always visible at the bottom */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3 shadow-[0_-4px_12px_rgba(15,23,42,0.06)]">
+        <div className="min-w-0">
+          <p className="text-[11px] text-slate-500 leading-none">Total · {fmtWeight(stats.net)} g</p>
+          <p className="text-lg font-semibold text-slate-900 tabular-nums leading-tight mt-1">₹ {fmtMoney(total)}</p>
+        </div>
+        <div className="ml-auto">
+          <Actions compact />
+        </div>
+      </div>
+    </div>
   );
 };
 
