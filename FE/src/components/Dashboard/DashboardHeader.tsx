@@ -2,8 +2,24 @@ import { useCompany } from "@/features/company/useCompany";
 import { useInvoiceStats } from "@/features/invoice/useInvoice";
 import { formatINR } from "@/lib/format";
 import { motion } from "framer-motion";
-import { Activity, Building2, CheckCircle2, FileText, IndianRupee, PlusCircle } from "lucide-react";
+import { Activity, Building2, CalendarCheck, FileText, IndianRupee, PlusCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+
+const getTodayRange = () => {
+  const now = new Date();
+  return {
+    start: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime(),
+    end: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime(),
+  };
+};
+
+const getYesterdayRange = () => {
+  const now = new Date();
+  return {
+    start: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 0, 0, 0, 0).getTime(),
+    end: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59, 59, 999).getTime(),
+  };
+};
 
 const getThisMonthRange = () => {
   const now = new Date();
@@ -34,8 +50,30 @@ const DashboardHeader = () => {
   const invoices = invoiceData?.data ?? [];
   const activeInvoices = invoices.filter((inv) => inv.status !== "CANCELLED");
 
+  const { start: todayStart, end: todayEnd } = getTodayRange();
+  const { start: yestStart, end: yestEnd } = getYesterdayRange();
   const { start: thisStart, end: thisEnd } = getThisMonthRange();
   const { start: lastStart, end: lastEnd } = getLastMonthRange();
+
+  const todayInvoices = activeInvoices.filter((inv) => {
+    const t = new Date(inv.createdAt).getTime();
+    return t >= todayStart && t <= todayEnd;
+  });
+
+  const yesterdayInvoices = activeInvoices.filter((inv) => {
+    const t = new Date(inv.createdAt).getTime();
+    return t >= yestStart && t <= yestEnd;
+  });
+
+  const todayRevenue = todayInvoices.reduce(
+    (sum, inv) => sum + (inv.totalAmount ?? 0),
+    0
+  );
+
+  const yesterdayRevenue = yesterdayInvoices.reduce(
+    (sum, inv) => sum + (inv.totalAmount ?? 0),
+    0
+  );
 
   const thisMonthInvoices = activeInvoices.filter((inv) => {
     const t = new Date(inv.createdAt).getTime();
@@ -69,58 +107,58 @@ const DashboardHeader = () => {
         ? 100
         : 0;
 
-  const cancelRate =
-    invoices.length > 0
-      ? Math.round(
-        ((invoices.length - activeInvoices.length) / invoices.length) * 100
-      )
-      : 0;
-  const fulfillmentRate = 100 - cancelRate;
+  const cancelledCount = invoices.length - activeInvoices.length;
+  const todayChange =
+    yesterdayRevenue > 0
+      ? Math.round(((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100)
+      : null;
 
   // ── Stat cards ────────────────────────────────────────────────────────────
   const stats = [
     {
-      label: "Total Revenue",
-      value: isLoading ? "—" : formatINR(totalRevenue),
+      label: "Today's Sales",
+      value: isLoading ? "—" : formatINR(todayRevenue),
       change: isLoading
         ? "..."
-        : revenueGrowth === 0
-          ? "No change"
-          : `${revenueGrowth > 0 ? "+" : ""}${revenueGrowth}% MoM`,
-      positive: revenueGrowth >= 0,
-      icon: IndianRupee,
+        : `${todayInvoices.length} bill${todayInvoices.length !== 1 ? "s" : ""} today${
+            todayChange !== null ? ` · ${todayChange >= 0 ? "+" : ""}${todayChange}% vs yday` : ""
+          }`,
+      positive: todayRevenue > 0,
+      icon: CalendarCheck,
       tint: "bg-emerald-50 text-emerald-600",
-    },
-    {
-      label: "Total Invoices",
-      value: isLoading ? "—" : String(invoiceData?.total ?? 0),
-      change: isLoading
-        ? "..."
-        : `${thisMonthInvoices.length} this month`,
-      positive: true,
-      icon: FileText,
-      tint: "bg-indigo-50 text-indigo-600",
     },
     {
       label: "This Month",
       value: isLoading ? "—" : formatINR(thisMonthRevenue),
       change: isLoading
         ? "..."
-        : `${thisMonthInvoices.length} invoice${thisMonthInvoices.length !== 1 ? "s" : ""}`,
-      positive: thisMonthRevenue > 0,
+        : revenueGrowth === 0
+          ? `${thisMonthInvoices.length} bill${thisMonthInvoices.length !== 1 ? "s" : ""}`
+          : `${thisMonthInvoices.length} bill${thisMonthInvoices.length !== 1 ? "s" : ""} · ${revenueGrowth > 0 ? "+" : ""}${revenueGrowth}% MoM`,
+      positive: revenueGrowth >= 0,
       icon: Activity,
       tint: "bg-amber-50 text-amber-600",
     },
     {
-      label: "Fulfilment",
-      value: isLoading ? "—" : `${fulfillmentRate}%`,
+      label: "Total Revenue",
+      value: isLoading ? "—" : formatINR(totalRevenue),
       change: isLoading
         ? "..."
-        : cancelRate === 0
+        : `${activeInvoices.length} active bill${activeInvoices.length !== 1 ? "s" : ""}`,
+      positive: totalRevenue > 0,
+      icon: IndianRupee,
+      tint: "bg-indigo-50 text-indigo-600",
+    },
+    {
+      label: "Total Invoices",
+      value: isLoading ? "—" : String(invoiceData?.total ?? 0),
+      change: isLoading
+        ? "..."
+        : cancelledCount === 0
           ? "No cancellations"
-          : `${cancelRate}% cancelled`,
-      positive: fulfillmentRate >= 80,
-      icon: CheckCircle2,
+          : `${cancelledCount} cancelled`,
+      positive: cancelledCount === 0,
+      icon: FileText,
       tint: "bg-sky-50 text-sky-600",
     },
   ];
