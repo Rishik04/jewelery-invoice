@@ -10,25 +10,26 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { formatAxisINR, formatINR } from "@/lib/format";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const getBarColor = (rank: number) => {
-  if (rank === 0) return "#6366f1";
-  if (rank === 1) return "#8b5cf6";
-  return "#06b6d4";
+  if (rank === 0) return "#4f46e5";
+  if (rank === 1) return "#818cf8";
+  return "#cbd5e1";
 };
 
 const ChartTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
   const d = payload[0]?.payload;
   return (
-    <div className="bg-white/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-lg border border-gray-100 min-w-[160px]">
+    <div className="bg-white px-3.5 py-2.5 rounded-xl shadow-md border border-slate-200 min-w-[160px]">
       <p className="font-semibold text-gray-800 mb-2 text-sm">{label}</p>
       <div className="text-sm space-y-1">
         <div className="flex justify-between gap-6">
           <span className="text-gray-500">Revenue</span>
-          <span className="font-bold text-indigo-600">₹{d?.revenueK}K</span>
+          <span className="font-bold text-indigo-600">{formatINR((d?.revenueK ?? 0) * 1000)}</span>
         </div>
         <div className="flex justify-between gap-6">
           <span className="text-gray-500">Invoices</span>
@@ -36,7 +37,7 @@ const ChartTooltip = ({ active, payload, label }: any) => {
         </div>
         <div className="flex justify-between gap-6">
           <span className="text-gray-500">Avg/invoice</span>
-          <span className="font-bold text-gray-700">₹{d?.avgK}K</span>
+          <span className="font-bold text-gray-700">{formatINR((d?.avgK ?? 0) * 1000)}</span>
         </div>
       </div>
     </div>
@@ -87,41 +88,41 @@ const BestDayOfWeekCard = ({ invoices, isLoading }: BestDayOfWeekCardProps) => {
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6, delay: 0.2 }}
-      className="bg-white/80 backdrop-blur-lg rounded-3xl p-6 border border-gray-100 shadow-xl"
+      className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm"
     >
       {/* ── Header ── */}
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h3 className="text-xl font-bold text-gray-900">Best Day of Week</h3>
+          <h3 className="text-base font-semibold text-slate-900">Best Day of Week</h3>
           <p className="text-gray-500 text-sm">Revenue & invoices by weekday</p>
         </div>
-        <div className="bg-gradient-to-r from-cyan-500 to-indigo-500 p-3 rounded-2xl shadow-md shrink-0">
-          <CalendarDays size={20} className="text-white" />
+        <div className="bg-indigo-50 p-2.5 rounded-xl shrink-0">
+          <CalendarDays size={18} className="text-indigo-600" />
         </div>
       </div>
 
       {/* ── Summary pills ── */}
       {hasData && (
         <div className="flex gap-3 mb-5">
-          <div className="flex-1 bg-indigo-50 rounded-2xl px-3 py-3">
-            <p className="text-xs font-bold uppercase tracking-widest text-indigo-400 mb-1">
+          <div className="flex-1 bg-slate-50 border border-slate-100 rounded-xl px-3 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
               Best revenue
             </p>
-            <p className="text-lg font-bold text-indigo-700">{bestDay?.name}</p>
-            <p className="text-xs text-gray-500 mt-0.5">₹{bestDay?.revenueK}K Total</p>
+            <p className="text-lg font-semibold text-slate-900 tabular-nums">{bestDay?.name}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{formatINR((bestDay?.revenueK ?? 0) * 1000)} Total</p>
           </div>
-          <div className="flex-1 bg-purple-50 rounded-2xl px-3 py-3">
-            <p className="text-xs font-bold uppercase tracking-widest text-purple-400 mb-1">
+          <div className="flex-1 bg-slate-50 border border-slate-100 rounded-xl px-3 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
               Most invoices
             </p>
-            <p className="text-lg font-bold text-purple-700">{busiestDay?.name}</p>
+            <p className="text-lg font-semibold text-slate-900 tabular-nums">{busiestDay?.name}</p>
             <p className="text-xs text-gray-500 mt-0.5">{busiestDay?.count} Invoices</p>
           </div>
-          <div className="flex-1 bg-cyan-50 rounded-2xl px-3 py-3">
-            <p className="text-xs font-bold uppercase tracking-widest text-cyan-400 mb-1">
+          <div className="flex-1 bg-slate-50 border border-slate-100 rounded-xl px-3 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
               Period Total
             </p>
-            <p className="text-lg font-bold text-cyan-700">₹{totalRevK}K</p>
+            <p className="text-lg font-semibold text-slate-900 tabular-nums">{formatINR(totalRevK * 1000)}</p>
             <p className="text-xs text-gray-500 mt-0.5">All Combined</p>
           </div>
         </div>
@@ -141,7 +142,7 @@ const BestDayOfWeekCard = ({ invoices, isLoading }: BestDayOfWeekCardProps) => {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={dayData}
-              margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
+              margin={{ top: 10, right: 0, left: 0, bottom: 0 }}
               barCategoryGap="25%"
             >
               <defs>
@@ -154,24 +155,24 @@ const BestDayOfWeekCard = ({ invoices, isLoading }: BestDayOfWeekCardProps) => {
               </defs>
               <XAxis
                 dataKey="name"
-                tick={{ fontSize: 12, fill: "#9ca3af" }}
+                tick={{ fontSize: 12, fill: "#94a3b8" }}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: "#9ca3af" }}
+                tick={{ fontSize: 11, fill: "#94a3b8" }}
                 axisLine={false}
                 tickLine={false}
-                width={32}
-                unit="K"
+                width={48}
+                tickFormatter={(v: number) => formatAxisINR(v * 1000)}
               />
               <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(99,102,241,0.05)" }} />
               <Bar dataKey="revenueK" radius={[6, 6, 0, 0]} maxBarSize={40}>
                 {dayData.map((d, i) => (
                   <Cell
                     key={i}
-                    fill={`url(#gDay${Math.min(d.rank, 2)})`}
-                    opacity={d.count === 0 ? 0.2 : 1}
+                    fill={getBarColor(Math.min(d.rank, 2))}
+                    opacity={d.count === 0 ? 0.35 : 1}
                   />
                 ))}
               </Bar>
@@ -184,9 +185,9 @@ const BestDayOfWeekCard = ({ invoices, isLoading }: BestDayOfWeekCardProps) => {
       {hasData && (
         <div className="flex gap-3 mt-4">
           {[
-            { label: "Top day", color: "#6366f1" },
-            { label: "2nd day", color: "#8b5cf6" },
-            { label: "Other days", color: "#06b6d4" },
+            { label: "Top day", color: "#4f46e5" },
+            { label: "2nd day", color: "#818cf8" },
+            { label: "Other days", color: "#cbd5e1" },
           ].map(({ label, color }) => (
             <div key={label} className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: color }} />

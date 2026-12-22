@@ -42,7 +42,7 @@ const FeatureCard = ({ icon: Icon, title, description, delay = 0 }: any) => (
     initial={{ opacity: 0, y: 30 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ delay, duration: 0.6 }}
-    className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20"
+    className="bg-white/5 rounded-2xl p-6 border border-white/10"
   >
     <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center mb-4">
       <Icon size={24} className="text-white" />
@@ -131,10 +131,8 @@ const ModernOnboarding = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4 relative overflow-hidden">
+    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 relative overflow-hidden">
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-500/30 rounded-full blur-3xl animate-pulse" />
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-blue-500/30 rounded-full blur-3xl animate-pulse" style={{ animationDelay: "1s" }} />
       </div>
 
       <motion.div initial="hidden" animate="visible"
@@ -146,7 +144,7 @@ const ModernOnboarding = () => {
             <div>
               <h1 className="text-5xl lg:text-6xl font-bold text-white mb-6 leading-tight">
                 Jewellery Billing
-                <span className="bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent block">
+                <span className="text-indigo-300 block">
                   Made Simple
                 </span>
               </h1>
@@ -164,7 +162,7 @@ const ModernOnboarding = () => {
           {/* Form */}
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5 }} className="w-full max-w-md mx-auto">
-            <div className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden">
+            <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
               <div className="p-8 pb-0">
                 <div className="flex bg-gray-100 rounded-2xl p-1 mb-6">
                   {(["login", "onboard"] as const).map((tab) => (
@@ -200,7 +198,7 @@ const ModernOnboarding = () => {
                           showToggle showPassword={showPassword} setShowPassword={setShowPassword} />
                         <motion.button type="button" onClick={handleSubmit} disabled={isLoading}
                           whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-                          className="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold py-4 rounded-2xl hover:shadow-xl disabled:opacity-50 transition-all">
+                          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3.5 rounded-xl shadow-sm disabled:opacity-50 transition-colors">
                           {isLoading ? (
                             <span className="flex items-center justify-center gap-2">
                               <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -221,7 +219,7 @@ const ModernOnboarding = () => {
                           {step === 1 ? "Create Account" : "Company Details"}
                         </h2>
                         <div className="mt-4 bg-gray-200 rounded-full h-1.5 overflow-hidden">
-                          <motion.div className="h-full bg-gradient-to-r from-blue-500 to-purple-500"
+                          <motion.div className="h-full bg-indigo-500"
                             animate={{ width: step === 1 ? "50%" : "100%" }} transition={{ duration: 0.5 }} />
                         </div>
                       </div>
@@ -236,7 +234,7 @@ const ModernOnboarding = () => {
                               <InputField icon={Lock} type="password" placeholder="Create password" value={formData.password}
                                 onChange={(v: string) => handleInputChange("password", v)} error={errors.password} showToggle />
                               <motion.button type="button" onClick={handleSubmit} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-                                className="w-full bg-gradient-to-r from-purple-600 to-blue-600 text-white font-bold py-4 rounded-2xl">
+                                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3.5 rounded-xl shadow-sm">
                                 <span className="flex items-center justify-center gap-2">Continue <ArrowRight size={20} /></span>
                               </motion.button>
                             </motion.div>
@@ -250,7 +248,7 @@ const ModernOnboarding = () => {
                                   <span className="flex items-center justify-center gap-2"><ArrowLeft size={20} /> Back</span>
                                 </motion.button>
                                 <motion.button type="button" onClick={handleSubmit} disabled={isLoading} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-                                  className="flex-[2] bg-gradient-to-r from-purple-600 to-blue-600 text-white font-bold py-4 rounded-2xl disabled:opacity-50">
+                                  className="flex-[2] bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3.5 rounded-xl shadow-sm disabled:opacity-50">
                                   {isLoading ? (
                                     <span className="flex items-center justify-center gap-2">
                                       <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />

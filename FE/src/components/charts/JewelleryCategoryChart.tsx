@@ -10,11 +10,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { formatINR } from "@/lib/format";
 
 const TABS = [
-  { key: "GOLD_22K", label: "Gold 22K", cat: "GOLD", karat: "22K", barFrom: "#8b5cf6", barTo: "#a855f7", gradId: "gTab22K", active: "bg-indigo-50 text-indigo-700 border-indigo-200", inactive: "text-gray-500 hover:text-indigo-600", pill: "bg-indigo-50", pillText: "text-indigo-700", pillBadge: "bg-indigo-100", dot: "#6366f1" },
-  { key: "GOLD_18K", label: "Gold 18K", cat: "GOLD", karat: "18K", barFrom: "#8b5cf6", barTo: "#a855f7", gradId: "gTab18K", active: "bg-purple-50 text-purple-700 border-purple-200", inactive: "text-gray-500 hover:text-purple-600", pill: "bg-purple-50", pillText: "text-purple-700", pillBadge: "bg-purple-100", dot: "#8b5cf6" },
-  { key: "SILVER",   label: "Silver",   cat: "SILVER", karat: null, barFrom: "#06b6d4", barTo: "#6366f1", gradId: "gTabSilver", active: "bg-cyan-50 text-cyan-700 border-cyan-200", inactive: "text-gray-500 hover:text-cyan-600", pill: "bg-cyan-50", pillText: "text-cyan-700", pillBadge: "bg-cyan-100", dot: "#06b6d4" },
+  { key: "GOLD_22K", label: "Gold 22K", cat: "GOLD", karat: "22K", barFrom: "#f59e0b", barTo: "#d97706", gradId: "gTab22K", active: "bg-amber-50 text-amber-700 border-amber-200", inactive: "text-slate-500 hover:text-amber-700", pill: "bg-amber-50", pillText: "text-amber-700", pillBadge: "bg-amber-100", dot: "#d97706" },
+  { key: "GOLD_18K", label: "Gold 18K", cat: "GOLD", karat: "18K", barFrom: "#fbbf24", barTo: "#f59e0b", gradId: "gTab18K", active: "bg-yellow-50 text-yellow-700 border-yellow-200", inactive: "text-slate-500 hover:text-yellow-700", pill: "bg-yellow-50", pillText: "text-yellow-700", pillBadge: "bg-yellow-100", dot: "#f59e0b" },
+  { key: "SILVER",   label: "Silver",   cat: "SILVER", karat: null, barFrom: "#94a3b8", barTo: "#64748b", gradId: "gTabSilver", active: "bg-slate-100 text-slate-700 border-slate-200", inactive: "text-slate-500 hover:text-slate-700", pill: "bg-slate-50", pillText: "text-slate-700", pillBadge: "bg-slate-100", dot: "#64748b" },
 ] as const;
 
 type TabKey = typeof TABS[number]["key"];
@@ -23,7 +24,7 @@ const ChartTooltip = ({ active, payload, label, tabDot }: any) => {
   if (!active || !payload?.length) return null;
   const d = payload[0]?.payload;
   return (
-    <div className="bg-white/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-lg border border-gray-100 min-w-[170px]">
+    <div className="bg-white px-3.5 py-2.5 rounded-xl shadow-md border border-slate-200 min-w-[170px]">
       <p className="font-semibold text-gray-800 mb-2 text-sm">{label}</p>
       <div className="text-sm space-y-1">
         <div className="flex justify-between gap-6">
@@ -32,7 +33,7 @@ const ChartTooltip = ({ active, payload, label, tabDot }: any) => {
         </div>
         <div className="flex justify-between gap-6">
           <span className="text-gray-500">Revenue</span>
-          <span className="font-bold text-gray-800">₹{d?.revenueK}K</span>
+          <span className="font-bold text-gray-800">{formatINR((d?.revenueK ?? 0) * 1000)}</span>
         </div>
         <div className="flex justify-between gap-6">
           <span className="text-gray-500">Qty sold</span>
@@ -106,16 +107,16 @@ const JewelleryCategoryChart = ({ invoices, isLoading }: JewelleryCategoryChartP
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6, delay: 0.15 }}
-      className="bg-white/80 backdrop-blur-lg rounded-3xl p-6 border border-gray-100 shadow-xl"
+      className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm"
     >
       {/* ── Header ── */}
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h3 className="text-xl font-bold text-gray-900">Items Sold by Weight</h3>
+          <h3 className="text-base font-semibold text-slate-900">Items Sold by Weight</h3>
           <p className="text-gray-500 text-sm">Top 8 items per karat — total grams sold</p>
         </div>
-        <div className="bg-gradient-to-r from-indigo-500 to-purple-500 p-3 rounded-2xl shadow-md shrink-0">
-          <Gem size={20} className="text-white" />
+        <div className="bg-amber-50 p-2.5 rounded-xl shrink-0">
+          <Gem size={18} className="text-amber-600" />
         </div>
       </div>
 
@@ -141,20 +142,20 @@ const JewelleryCategoryChart = ({ invoices, isLoading }: JewelleryCategoryChartP
       {/* ── Pills ── */}
       {currentData && currentData.totalCount > 0 && (
         <div className="flex gap-3 mb-5">
-          <div className={`flex-1 ${currentTab.pill} rounded-2xl px-3 py-3`}>
-            <p className={`text-xs font-bold uppercase tracking-widest ${currentTab.pillText} mb-1`}>Total weight</p>
-            <p className={`text-lg font-bold ${currentTab.pillText}`}>{currentData.totalWeight}g</p>
-            <p className="text-[10px] text-gray-400 mt-0.5">{currentData.totalItems} Items</p>
+          <div className={`flex-1 bg-slate-50 border border-slate-100 rounded-xl px-3 py-3`}>
+            <p className={`text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1`}>Total weight</p>
+            <p className={`text-lg font-semibold text-slate-900 tabular-nums`}>{currentData.totalWeight}g</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">{currentData.totalItems} designs</p>
           </div>
-          <div className={`flex-1 ${currentTab.pill} rounded-2xl px-3 py-3`}>
-            <p className={`text-xs font-bold uppercase tracking-widest ${currentTab.pillText} mb-1`}>Revenue</p>
-            <p className={`text-lg font-bold ${currentTab.pillText}`}>₹{currentData.totalRevenueK}K</p>
-            <p className="text-[10px] text-gray-400 mt-0.5">{currentData.totalItems} Items</p>
+          <div className={`flex-1 bg-slate-50 border border-slate-100 rounded-xl px-3 py-3`}>
+            <p className={`text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1`}>Revenue</p>
+            <p className={`text-lg font-semibold text-slate-900 tabular-nums`}>{formatINR(currentData.totalRevenueK * 1000)}</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">{currentData.totalItems} designs</p>
           </div>
-          <div className={`flex-1 ${currentTab.pill} rounded-2xl px-3 py-3`}>
-            <p className={`text-xs font-bold uppercase tracking-widest ${currentTab.pillText} mb-1`}>Items sold</p>
-            <p className={`text-lg font-bold ${currentTab.pillText}`}>{currentData.totalCount}</p>
-            <p className="text-[10px] text-gray-400 mt-0.5">{currentData.totalItems} Items</p>
+          <div className={`flex-1 bg-slate-50 border border-slate-100 rounded-xl px-3 py-3`}>
+            <p className={`text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1`}>Items sold</p>
+            <p className={`text-lg font-semibold text-slate-900 tabular-nums`}>{currentData.totalCount}</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">{currentData.totalItems} designs</p>
           </div>
         </div>
       )}
@@ -185,8 +186,8 @@ const JewelleryCategoryChart = ({ invoices, isLoading }: JewelleryCategoryChartP
                   </linearGradient>
                 ))}
               </defs>
-              <XAxis type="number" tick={{ fontSize: 11, fill: "#9ca3af" }} axisLine={false} tickLine={false} unit="g" />
-              <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fill: "#374151", fontWeight: 600 }} axisLine={false} tickLine={false} width={90} />
+              <XAxis type="number" tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} unit="g" />
+              <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fill: "#334155", fontWeight: 500 }} axisLine={false} tickLine={false} width={90} />
               <Tooltip
                 content={(props) => <ChartTooltip {...props} tabDot={currentTab.dot} />}
                 cursor={{ fill: "rgba(99,102,241,0.05)" }}

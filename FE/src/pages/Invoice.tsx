@@ -1,5 +1,6 @@
 import { useBulkDownloadInvoices, useCancelInvoice, useInvoices } from "@/features/invoice/useInvoice";
 import { useState } from "react";
+import { FileText, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 
@@ -135,23 +136,23 @@ const InvoicePage = () => {
   return (
     <div className="p-4 md:p-8 min-h-screen">
       <div className="max-w-7xl mx-auto">
-        <Card className="shadow-sm">
+        <Card className="shadow-sm border-slate-200 rounded-2xl">
 
           {/* ── Header ── */}
           <CardHeader className="pb-4">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
               <div>
                 <CardTitle className="text-xl sm:text-2xl flex items-center gap-2">
-                  📄 All Invoices
+                  <FileText className="h-6 w-6 text-indigo-600" /> All Invoices
                 </CardTitle>
                 <CardDescription className="mt-1">
                   Browse and manage invoices.
                 </CardDescription>
               </div>
 
-              <Button asChild className="w-full sm:w-auto">
+              <Button asChild className="w-full sm:w-auto h-10">
                 <Link to="/:id/invoice">
-                  ➕ New Invoice
+                  <Plus className="h-4 w-4 mr-1.5" /> New Invoice
                 </Link>
               </Button>
             </div>
@@ -161,7 +162,7 @@ const InvoicePage = () => {
             {/* ── Bulk Download ── */}
             <div className="flex flex-wrap gap-3 items-center pt-2">
               <Select value={fy} onValueChange={setFy}>
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger className="w-[170px]">
                   <SelectValue placeholder="Select FY" />
                 </SelectTrigger>
                 <SelectContent>
@@ -188,7 +189,7 @@ const InvoicePage = () => {
 
               <Button
                 variant="default"
-                className="bg-black hover:bg-zinc-800 text-white"
+                
                 onClick={handleBulkDownload}
                 disabled={bulkDownloadMutation.isPending}
               >
@@ -304,7 +305,7 @@ const InvoicePage = () => {
                               {inv.filePath && inv.status !== "CANCELLED" && (
                                 <button
                                   onClick={() => handleInvoiceById(inv._id)}
-                                  className="text-sm text-blue-600 hover:underline"
+                                  className="inline-flex h-8 items-center px-3 rounded-lg border text-xs font-medium transition-colors border-slate-200 text-slate-700 hover:bg-slate-50"
                                 >
                                   View
                                 </button>
@@ -313,7 +314,7 @@ const InvoicePage = () => {
                               {inv.status !== "CANCELLED" && (
                                 <button
                                   onClick={() => handleDownload(inv._id)}
-                                  className="text-sm text-blue-600 hover:underline"
+                                  className="inline-flex h-8 items-center px-3 rounded-lg border text-xs font-medium transition-colors border-slate-200 text-slate-700 hover:bg-slate-50"
                                 >
                                   Download
                                 </button>
@@ -322,7 +323,7 @@ const InvoicePage = () => {
                               {inv.status !== "CANCELLED" && (
                                 <button
                                   onClick={() => handleCancel(inv._id)}
-                                  className="text-sm text-red-600 hover:underline"
+                                  className="inline-flex h-8 items-center px-3 rounded-lg border text-xs font-medium transition-colors border-rose-100 text-rose-600 hover:bg-rose-50"
                                 >
                                   Cancel
                                 </button>
