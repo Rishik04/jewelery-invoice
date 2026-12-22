@@ -15,8 +15,8 @@ export const InputField = React.memo(
   React.forwardRef<HTMLInputElement, any>(
     ({ icon: Icon, type = "text", value, onChange, error, label, disabled, ...props }, ref) => (
       <motion.div className="relative group">
-        <label className="text-sm font-semibold text-gray-700 flex items-center gap-2 py-1">
-          {Icon && <Icon size={16} />}{label}
+        <label className="text-sm font-medium text-slate-700 flex items-center gap-2 py-1">
+          {Icon && <Icon size={15} className="text-slate-400" />}{label}
         </label>
         <input
           ref={ref}
@@ -24,8 +24,9 @@ export const InputField = React.memo(
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
-          className={`w-full px-4 py-3.5 border-2 rounded-xl outline-none
-            ${error ? "border-red-300 bg-red-50" : "border-gray-200"}`}
+          className={`w-full px-3.5 py-2.5 text-sm border rounded-xl outline-none bg-white transition-shadow disabled:bg-slate-50 disabled:text-slate-500
+            focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100
+            ${error ? "border-red-300 bg-red-50" : "border-slate-300"}`}
           {...props}
         />
         {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
@@ -37,14 +38,15 @@ export const InputField = React.memo(
 export const SelectField = React.memo(
   ({ icon: Icon, value, onChange, options, placeholder, label }: any) => (
     <div className="relative">
-      <label className="text-sm font-semibold text-gray-700 flex items-center gap-2 py-1">
-        {Icon && <Icon size={16} />}{label}
+      <label className="text-sm font-medium text-slate-700 flex items-center gap-2 py-1">
+        {Icon && <Icon size={15} className="text-slate-400" />}{label}
       </label>
       <select value={value} onChange={(e) => onChange(e.target.value)}
-        className="w-full px-4 py-3.5 bg-gray-50 border-2 border-gray-200 rounded-xl outline-none appearance-none cursor-pointer">
+        className="w-full px-3.5 py-2.5 pr-9 text-sm bg-white border border-slate-300 rounded-xl outline-none appearance-none cursor-pointer focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
         <option value="">{placeholder}</option>
         {options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
+      <ChevronRight size={16} className="pointer-events-none absolute right-3.5 bottom-3 rotate-90 text-slate-400" />
     </div>
   )
 );
@@ -397,18 +399,21 @@ const ModernInvoiceForm = () => {
     }
   };
 
+  const STEP_LABELS = ["Customer", "Items"];
   const StepIndicator = ({ currentStep, totalSteps }: any) => (
     <div className="flex items-center justify-center mb-8">
       {[...Array(totalSteps)].map((_, i) => (
         <React.Fragment key={i}>
-          <motion.div
-            className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm
-              ${i + 1 <= currentStep ? "bg-gradient-to-r from-blue-600 to-purple-600 text-white" : "bg-gray-200 text-gray-500"}`}
-            animate={{ scale: i + 1 === currentStep ? 1.1 : 1 }}>
-            {i + 1 < currentStep ? <Check size={16} /> : i + 1}
-          </motion.div>
+          <div className="flex items-center gap-2.5">
+            <div
+              className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold text-sm
+                ${i + 1 <= currentStep ? "bg-indigo-600 text-white" : "bg-slate-200 text-slate-500"}`}>
+              {i + 1 < currentStep ? <Check size={15} /> : i + 1}
+            </div>
+            <span className={`text-sm font-medium ${i + 1 <= currentStep ? "text-slate-900" : "text-slate-400"}`}>{STEP_LABELS[i]}</span>
+          </div>
           {i < totalSteps - 1 && (
-            <div className={`w-12 h-1 mx-2 rounded ${i + 1 < currentStep ? "bg-gradient-to-r from-blue-600 to-purple-600" : "bg-gray-200"}`} />
+            <div className={`w-16 h-0.5 mx-3 rounded ${i + 1 < currentStep ? "bg-indigo-600" : "bg-slate-200"}`} />
           )}
         </React.Fragment>
       ))}
@@ -429,20 +434,15 @@ const ModernInvoiceForm = () => {
 
   return (
     <div className="min-h-screen p-4 relative overflow-hidden">
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl" />
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-purple-500/10 rounded-full blur-3xl" />
-      </div>
-
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="relative z-10 max-w-6xl mx-auto">
         {/* Header */}
         <div className="flex justify-between items-center mb-8">
           <div>
-            <h1 className="text-4xl font-bold bg-gradient-to-r from-gray-800 to-gray-600 bg-clip-text text-transparent">Create Invoice</h1>
-            <p className="text-gray-600 mt-1">Generate GST-compliant invoices for your jewellery business</p>
+            <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Create Invoice</h1>
+            <p className="text-slate-500 mt-1">Generate GST-compliant invoices for your jewellery business</p>
           </div>
           <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => navigate("/dashboard")}
-            className="flex items-center gap-2 px-5 py-2.5 bg-white/80 border border-gray-200 rounded-xl text-gray-700 font-medium hover:shadow-md">
+            className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-700 text-sm font-medium hover:bg-slate-50">
             <Home size={16} /> Dashboard
           </motion.button>
         </div>
@@ -450,14 +450,14 @@ const ModernInvoiceForm = () => {
         {/* Company card */}
         {selectedCompany && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-            className="bg-white/70 backdrop-blur-xl rounded-2xl border border-white/20 p-6 mb-8 shadow-lg">
+            className="bg-white rounded-2xl border border-slate-200 p-5 mb-6 shadow-sm">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl flex items-center justify-center">
+              <div className="w-11 h-11 bg-indigo-600 rounded-xl flex items-center justify-center">
                 <Building2 className="text-white" size={22} />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-gray-800">{selectedCompany.name}</h3>
-                <p className="text-gray-500 text-sm">Invoice will be generated for this company</p>
+                <h3 className="text-lg font-semibold text-slate-900">{selectedCompany.name}</h3>
+                <p className="text-slate-500 text-sm">Invoice will be generated for this company</p>
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
@@ -480,8 +480,8 @@ const ModernInvoiceForm = () => {
         )}
 
         {/* Form */}
-        <div className="bg-white/70 backdrop-blur-xl rounded-2xl border border-white/20 shadow-xl overflow-hidden">
-          <div className="p-8">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="p-5 sm:p-8">
             <StepIndicator currentStep={step} totalSteps={2} />
 
             {/* Mutation error */}
@@ -495,7 +495,7 @@ const ModernInvoiceForm = () => {
               {step === 1 && (
                 <motion.div key="step1" variants={stepVariants} initial="hidden" animate="visible" exit="exit">
                   <div className="text-center mb-8">
-                    <h2 className="text-3xl font-bold text-gray-900 mb-1">Customer Information</h2>
+                    <h2 className="text-2xl font-semibold text-slate-900 mb-1">Customer Information</h2>
                     <p className="text-gray-500">Enter customer details for this invoice</p>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
@@ -513,7 +513,7 @@ const ModernInvoiceForm = () => {
                     <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => {
                       if (validateStep()) setStep(2);
                     }}
-                      className="flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl shadow-lg">
+                      className="flex items-center gap-2 px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-sm">
                       Continue <ChevronRight size={20} />
                     </motion.button>
                   </div>
@@ -523,7 +523,7 @@ const ModernInvoiceForm = () => {
               {step === 2 && (
                 <motion.div key="step2" variants={stepVariants} initial="hidden" animate="visible" exit="exit">
                   <div className="text-center mb-8">
-                    <h2 className="text-3xl font-bold text-gray-900 mb-1">Invoice Items</h2>
+                    <h2 className="text-2xl font-semibold text-slate-900 mb-1">Invoice Items</h2>
                     <p className="text-gray-500">Add jewellery items to this invoice</p>
                   </div>
 
@@ -575,14 +575,14 @@ const ModernInvoiceForm = () => {
                             </label>
 
                             {/* ✅ Compact toggle aligned with input height */}
-                            <div className="flex h-[54px] rounded-xl border-2 border-gray-200 overflow-hidden bg-gray-50">
+                            <div className="flex h-[42px] rounded-xl border border-slate-300 overflow-hidden bg-white">
                               <button
                                 type="button"
                                 onClick={() => handleInputChange("makingChargesType", "PERCENT", index)}
                                 className={`flex-1 text-sm font-semibold transition-all
         ${item.makingChargesType === "PERCENT"
-                                    ? "bg-blue-600 text-white"
-                                    : "text-gray-600 hover:bg-gray-100"}`}
+                                    ? "bg-indigo-600 text-white"
+                                    : "text-slate-600 hover:bg-slate-50"}`}
                               >
                                 %
                               </button>
@@ -592,8 +592,8 @@ const ModernInvoiceForm = () => {
                                 onClick={() => handleInputChange("makingChargesType", "FLAT", index)}
                                 className={`flex-1 text-sm font-semibold transition-all
         ${item.makingChargesType === "FLAT"
-                                    ? "bg-blue-600 text-white"
-                                    : "text-gray-600 hover:bg-gray-100"}`}
+                                    ? "bg-indigo-600 text-white"
+                                    : "text-slate-600 hover:bg-slate-50"}`}
                               >
                                 ₹
                               </button>
@@ -619,7 +619,7 @@ const ModernInvoiceForm = () => {
                   </div>
 
                   {/* Summary */}
-                  <div className="mt-8 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl p-6 border border-blue-200">
+                  <div className="mt-8 bg-slate-50 rounded-xl p-5 sm:p-6 border border-slate-200">
                     <h3 className="text-xl font-bold text-gray-800 mb-4 text-center">Invoice Summary</h3>
 
                     {stats.warnings.length > 0 && (
@@ -683,9 +683,9 @@ const ModernInvoiceForm = () => {
                     <motion.button
                       whileHover={{ scale: 1.02 }}
                       onClick={() => setStep(1)}
-                      className="flex items-center gap-1 sm:gap-2 px-3 sm:px-6 py-2 sm:py-3 
+                      className="flex items-center gap-1 sm:gap-2 px-4 sm:px-6 py-3 
                text-sm sm:text-base
-               bg-gray-100 text-gray-700 font-medium rounded-lg sm:rounded-xl hover:bg-gray-200"
+               bg-slate-100 text-slate-700 font-medium rounded-xl hover:bg-slate-200"
                     >
                       <ArrowLeft size={16} className="sm:w-[18px] sm:h-[18px]" /> Back
                     </motion.button>
@@ -695,20 +695,20 @@ const ModernInvoiceForm = () => {
                       whileTap={{ scale: 0.98 }}
                       onClick={handleSubmit}
                       disabled={createInvoiceMutation.isPending || printInvoiceMutation.isPending}
-                      className="flex items-center gap-1 sm:gap-2 px-4 sm:px-7 py-2 sm:py-4 
+                      className="flex items-center gap-1 sm:gap-2 px-5 sm:px-7 py-3 
                text-sm sm:text-base
-               bg-gradient-to-r from-green-600 to-emerald-600 
-               text-white font-bold rounded-lg sm:rounded-xl shadow-lg disabled:opacity-50"
+               bg-emerald-600 hover:bg-emerald-700 
+               text-white font-semibold rounded-xl shadow-sm disabled:opacity-50"
                     >
                       {createInvoiceMutation.isPending ? (
                         <>
                           <span className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          <span className="hidden sm:inline">Generating...</span>
+                          <span>Generating...</span>
                         </>
                       ) : (
                         <>
                           <Receipt size={16} className="sm:w-[20px] sm:h-[20px]" />
-                          <span className="hidden sm:inline">Download</span>
+                          <span>Download</span>
                         </>
                       )}
                     </motion.button>
@@ -718,20 +718,20 @@ const ModernInvoiceForm = () => {
                       whileTap={{ scale: 0.98 }}
                       onClick={handlePrint}
                       disabled={createInvoiceMutation.isPending || printInvoiceMutation.isPending}
-                      className="flex items-center gap-1 sm:gap-2 px-4 sm:px-7 py-2 sm:py-4 
+                      className="flex items-center gap-1 sm:gap-2 px-5 sm:px-7 py-3 
                text-sm sm:text-base
-               bg-gradient-to-r from-blue-600 to-purple-600 
-               text-white font-bold rounded-lg sm:rounded-xl shadow-lg disabled:opacity-50"
+               bg-indigo-600 hover:bg-indigo-700 
+               text-white font-semibold rounded-xl shadow-sm disabled:opacity-50"
                     >
                       {printInvoiceMutation.isPending ? (
                         <>
                           <span className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          <span className="hidden sm:inline">Opening...</span>
+                          <span>Opening...</span>
                         </>
                       ) : (
                         <>
                           <Printer size={16} className="sm:w-[20px] sm:h-[20px]" />
-                          <span className="hidden sm:inline">Print</span>
+                          <span>Print</span>
                         </>
                       )}
                     </motion.button>

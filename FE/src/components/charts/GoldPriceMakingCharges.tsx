@@ -12,13 +12,14 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
+import { formatAxisINR, formatINR } from "@/lib/format";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const ChartTooltip = ({ active, payload, label }: any) => {
     if (!active || !payload?.length) return null;
     return (
-        <div className="bg-white/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-lg border border-gray-100 min-w-[190px]">
+        <div className="bg-white px-3.5 py-2.5 rounded-xl shadow-md border border-slate-200 min-w-[190px]">
             <p className="font-semibold text-gray-800 mb-2 text-sm">{label}</p>
             {payload.map((p: any, i: number) => (
                 <div key={i} className="flex justify-between gap-4 text-sm">
@@ -105,38 +106,38 @@ const GoldPriceMakingCard = ({ invoices, isLoading, currMonthlyInv }: GoldPriceM
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="bg-white/80 backdrop-blur-lg rounded-3xl p-6 border border-gray-100 shadow-xl"
+            className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm"
         >
             {/* ── Header ── */}
             <div className="flex items-center justify-between mb-5">
                 <div>
-                    <h3 className="text-xl font-bold text-gray-900">Gold Rate & Making Charges</h3>
+                    <h3 className="text-base font-semibold text-slate-900">Gold Rate & Making Charges</h3>
                     <p className="text-gray-500 text-sm">{subLabel}</p>
                 </div>
-                <div className="bg-gradient-to-r from-indigo-500 to-purple-500 p-3 rounded-2xl shadow-md shrink-0">
-                    <IndianRupee size={20} className="text-white" />
+                <div className="bg-indigo-50 p-2.5 rounded-xl shrink-0">
+                    <IndianRupee size={18} className="text-indigo-600" />
                 </div>
             </div>
 
             {/* ── Summary pills ── */}
             <div className="flex gap-3 mb-5">
                 {summary.avg22K && (
-                    <div className="flex-1 bg-indigo-50 rounded-2xl px-4 py-3">
-                        <p className="text-xs font-bold uppercase tracking-widest text-indigo-400 mb-1">Avg 22K Rate</p>
-                        <p className="text-lg font-bold text-indigo-700">₹{summary.avg22K.toLocaleString()}</p>
+                    <div className="flex-1 bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Avg 22K Rate</p>
+                        <p className="text-lg font-semibold text-slate-900 tabular-nums">₹{summary.avg22K.toLocaleString("en-IN")}</p>
                         <p className="text-xs text-gray-500 mt-0.5">Per Gram</p>
                     </div>
                 )}
                 {summary.avg18K && (
-                    <div className="flex-1 bg-purple-50 rounded-2xl px-4 py-3">
-                        <p className="text-xs font-bold uppercase tracking-widest text-purple-400 mb-1">Avg 18K Rate</p>
-                        <p className="text-lg font-bold text-purple-700">₹{summary.avg18K.toLocaleString()}</p>
+                    <div className="flex-1 bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Avg 18K Rate</p>
+                        <p className="text-lg font-semibold text-slate-900 tabular-nums">₹{summary.avg18K.toLocaleString("en-IN")}</p>
                         <p className="text-xs text-gray-500 mt-0.5">Per Gram</p>
                     </div>
                 )}
-                <div className="flex-1 bg-cyan-50 rounded-2xl px-4 py-3">
-                    <p className="text-xs font-bold uppercase tracking-widest text-cyan-400 mb-1">Making Collected</p>
-                    <p className="text-lg font-bold text-cyan-700">₹{summary.totalMakingK}K</p>
+                <div className="flex-1 bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Making Collected</p>
+                    <p className="text-lg font-semibold text-slate-900 tabular-nums">{formatINR(summary.totalMakingK * 1000)}</p>
                     <p className="text-xs text-gray-500 mt-0.5">All Time</p>
                 </div>
             </div>
@@ -153,22 +154,22 @@ const GoldPriceMakingCard = ({ invoices, isLoading, currMonthlyInv }: GoldPriceM
                     </div>
                 ) : (
                     <ResponsiveContainer width="100%" height="100%">
-                        <ComposedChart data={monthlyData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+                        <ComposedChart data={monthlyData} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                             <defs>
                                 <linearGradient id="gMaking" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0%" stopColor="#06b6d4" stopOpacity={0.85} />
-                                    <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.5} />
+                                    <stop offset="0%" stopColor="#fbbf24" stopOpacity={0.95} />
+                                    <stop offset="100%" stopColor="#fcd34d" stopOpacity={0.75} />
                                 </linearGradient>
                             </defs>
-                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,0,0,0.04)" vertical={false} />
-                            <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#9ca3af" }} axisLine={false} tickLine={false} />
-                            <YAxis yAxisId="making" orientation="left" tick={{ fontSize: 10, fill: "#9ca3af" }} axisLine={false} tickLine={false} unit="K" width={36} />
-                            <YAxis yAxisId="rate" orientation="right" tick={{ fontSize: 10, fill: "#9ca3af" }} axisLine={false} tickLine={false} width={48} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}K`} />
+                            <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" vertical={false} />
+                            <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+                            <YAxis yAxisId="making" orientation="left" tick={{ fontSize: 10, fill: "#9ca3af" }} axisLine={false} tickLine={false} width={44} tickFormatter={(v: number) => formatAxisINR(v * 1000)} />
+                            <YAxis yAxisId="rate" orientation="right" tick={{ fontSize: 10, fill: "#9ca3af" }} axisLine={false} tickLine={false} width={52} tickFormatter={(v: number) => `₹${formatAxisINR(v)}`} />
                             <Tooltip content={<ChartTooltip />} cursor={{ fill: "rgba(99,102,241,0.04)" }} />
                             <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, paddingTop: 8 }} formatter={(v) => <span className="text-gray-500 font-medium">{v}</span>} />
                             <Bar yAxisId="making" dataKey="Making (₹K)" fill="url(#gMaking)" radius={[6, 6, 0, 0]} maxBarSize={36} />
-                            <Line yAxisId="rate" type="monotone" dataKey="22K Rate" stroke="#6366f1" strokeWidth={2.5} dot={{ r: 4, fill: "#6366f1", strokeWidth: 0 }} activeDot={{ r: 6 }} connectNulls />
-                            <Line yAxisId="rate" type="monotone" dataKey="18K Rate" stroke="#8b5cf6" strokeWidth={2.5} dot={{ r: 4, fill: "#8b5cf6", strokeWidth: 0 }} activeDot={{ r: 6 }} connectNulls />
+                            <Line yAxisId="rate" type="monotone" dataKey="22K Rate" stroke="#4f46e5" strokeWidth={2.5} dot={{ r: 3.5, fill: "#4f46e5", strokeWidth: 0 }} activeDot={{ r: 6 }} connectNulls />
+                            <Line yAxisId="rate" type="monotone" dataKey="18K Rate" stroke="#0d9488" strokeWidth={2.5} dot={{ r: 3.5, fill: "#0d9488", strokeWidth: 0 }} activeDot={{ r: 6 }} connectNulls />
                         </ComposedChart>
                     </ResponsiveContainer>
                 )}

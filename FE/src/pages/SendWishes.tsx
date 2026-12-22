@@ -100,8 +100,8 @@ const loadSent = (key: string): Set<string> => {
 };
 
 const Card = ({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) => (
-  <section className="bg-white/80 backdrop-blur-lg rounded-3xl p-6 border border-gray-100 shadow-lg">
-    <h2 className="font-bold text-gray-800">{title}</h2>
+  <section className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+    <h2 className="text-base font-semibold text-slate-900">{title}</h2>
     {sub && <p className="text-xs text-gray-500 mb-4">{sub}</p>}
     {children}
   </section>
@@ -266,7 +266,7 @@ const SendWishesPage = () => {
     <div className="min-h-screen p-4 sm:p-6 lg:p-8">
       <div className="max-w-4xl mx-auto space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">Send Wishes</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Send Wishes</h1>
           <p className="text-sm text-gray-500">
             Send festival greetings and new-design creatives to your customers from one place.
           </p>
