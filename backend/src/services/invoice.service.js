@@ -94,6 +94,17 @@ export const saveInvoiceInDB = async (userId, data) => {
   const taxRate = 3; // 1.5% SGST + 1.5% CGST
   const tax = parseFloat(((subtotal * taxRate) / 100).toFixed(2));
   const totalAmount = parseFloat(otherChargesTotal + subtotal + tax).toFixed(2);
+
+  // PAN is mandatory for billing above ₹2,00,000
+  const customerPan = customer?.pan?.trim().toUpperCase() || "";
+  const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+  if (Number(totalAmount) > 200000 && !customerPan) {
+    throw new Error("Customer PAN is required for invoices above ₹2,00,000");
+  }
+  if (customerPan && !panRegex.test(customerPan)) {
+    throw new Error("Invalid PAN format (expected e.g. ABCDE1234F)");
+  }
+
   const invoiceNumber = await createInvoiceNumber(company._id);
 
   const updatedData = {
@@ -114,7 +125,10 @@ export const saveInvoiceInDB = async (userId, data) => {
     userId: updatedData.userId,
     invoiceNumber: updatedData.invoiceNumber,
     items: updatedData.items,
-    customer: updatedData.customer,
+    customer: {
+      ...updatedData.customer,
+      ...(customerPan ? { pan: customerPan } : {}),
+    },
     subtotal: updatedData.subtotal,
     tax: updatedData.tax,
     totalAmount: updatedData.totalAmount,

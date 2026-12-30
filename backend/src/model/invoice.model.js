@@ -29,6 +29,7 @@ const invoiceSchema = new mongoose.Schema(
       phone: String,
       email: String,
       address: String,
+      pan: { type: String, uppercase: true, trim: true },
     },
     companyId: {
       type: mongoose.Schema.Types.ObjectId,

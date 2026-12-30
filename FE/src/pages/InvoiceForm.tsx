@@ -99,9 +99,8 @@ const Segmented = ({ value, onChange, options, className = "" }: any) => (
         type="button"
         onClick={() => onChange(o.value)}
         aria-pressed={value === o.value}
-        className={`flex-1 px-3 rounded-lg text-sm font-medium transition-colors ${
-          value === o.value ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500 hover:text-slate-700"
-        }`}
+        className={`flex-1 px-3 rounded-lg text-sm font-medium transition-colors ${value === o.value ? "bg-white text-indigo-700 shadow-sm" : "text-slate-500 hover:text-slate-700"
+          }`}
       >
         {o.label}
       </button>
@@ -214,11 +213,10 @@ const DescriptionInput = ({ value, onChange, typ, onProductSelect, error, ref }:
                       key={k}
                       type="button"
                       onClick={() => setQuickKarat(k)}
-                      className={`px-2 py-0.5 rounded-md text-xs font-semibold transition-colors ${
-                        quickKarat === k
-                          ? "bg-amber-600 text-white"
-                          : "bg-white border border-slate-200 text-slate-600 hover:border-amber-300"
-                      }`}
+                      className={`px-2 py-0.5 rounded-md text-xs font-semibold transition-colors ${quickKarat === k
+                        ? "bg-amber-600 text-white"
+                        : "bg-white border border-slate-200 text-slate-600 hover:border-amber-300"
+                        }`}
                     >
                       {k}
                     </button>
@@ -386,7 +384,7 @@ const ModernInvoiceForm = () => {
 
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split("T")[0],
-    customer: { name: "", address: "", phone: "", state: "" },
+    customer: { name: "", address: "", phone: "", state: "", pan: "" },
     items: [{ ...EMPTY_ITEM }],
   });
 
@@ -457,7 +455,7 @@ const ModernInvoiceForm = () => {
     };
   }, [formData.customer.phone, allInvoices]);
 
-  const handleCustomerPick = (c: { name: string; phone: string; address: string }) => {
+  const handleCustomerPick = (c: { name: string; phone: string; address: string; pan?: string }) => {
     setFormData((prev) => ({
       ...prev,
       customer: {
@@ -466,6 +464,7 @@ const ModernInvoiceForm = () => {
         phone: c.phone || prev.customer.phone,
         // imported contacts may have no address yet: keep whatever was typed
         address: c.address || prev.customer.address,
+        pan: c.pan || prev.customer.pan,
       },
     }));
     setErrors((prev: any) => {
@@ -473,6 +472,7 @@ const ModernInvoiceForm = () => {
       delete next["customer.name"];
       delete next["customer.phone"];
       if (c.address) delete next["customer.address"];
+      if (c.pan) delete next["customer.pan"];
       return next;
     });
     setFilledFrom(c.name || c.phone);
@@ -508,6 +508,13 @@ const ModernInvoiceForm = () => {
       e["customer.phone"] = "Enter valid 10-digit phone";
     }
     if (!formData.customer.address?.trim()) e["customer.address"] = "Address is required";
+    const panVal = (formData.customer.pan || "").trim().toUpperCase();
+    const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+    if (total > 200000 && !panVal) {
+      e["customer.pan"] = "PAN is required for bills above ₹2,00,000";
+    } else if (panVal && !panRegex.test(panVal)) {
+      e["customer.pan"] = "Enter valid PAN (e.g. ABCDE1234F)";
+    }
     if (!formData.date) e["date"] = "Date is required";
 
     formData.items.forEach((item, index) => {
@@ -785,6 +792,13 @@ const ModernInvoiceForm = () => {
                 <CustomerSuggestInput field="phone" label="Mobile number" icon={Phone} placeholder="9876543210" value={formData.customer.phone} error={errors["customer.phone"]} onChange={(v: string) => { setFilledFrom(""); handleInputChange("customer", v, null, "phone"); }} onPick={handleCustomerPick} inputRef={setRef("customer.phone")} />
                 <InputField className="sm:col-span-2" label="Address" icon={MapPin} placeholder="House / street, area, city" value={formData.customer.address} error={errors["customer.address"]} onChange={(v: string) => handleInputChange("customer", v, null, "address")} ref={setRef("customer.address")} />
                 <InputField label="Invoice date" icon={Calendar} type="date" value={formData.date} error={errors["date"]} onChange={(v: string) => handleInputChange("date", v)} ref={setRef("date")} />
+                <InputField label={total > 200000 ? "Customer PAN *" : "Customer PAN (optional)"} placeholder="ABCDE1234F" value={formData.customer.pan} error={errors["customer.pan"]} onChange={(v: string) => handleInputChange("customer", v.toUpperCase().slice(0, 10), null, "pan")} ref={setRef("customer.pan")}/>
+                {total > 200000 && !formData.customer.pan?.trim() && (
+                  <p className="sm:col-span-2 flex items-center gap-1.5 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    <AlertTriangle size={14} className="shrink-0" />
+                    PAN is mandatory for invoices above ₹2,00,000.
+                  </p>
+                )}
               </div>
               {customerHistory && (
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl bg-emerald-50/70 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900">
