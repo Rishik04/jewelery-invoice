@@ -799,6 +799,39 @@ const generateFooter = (doc, company, invoice) => {
   }
 };
 
+// ─── Watermark (logo or faint diagonal text) ────────────────────────────────
+const drawWatermark = (doc, company) => {
+  const logoPath = path.join(IMAGE_PATH, "invoice_logo.png");
+  // Set to "text" if you always want the shop name instead of logo.png
+  const mode = fs.existsSync(logoPath) ? "logo" : "text";
+  // const mode = "logo";
+
+  doc.save();
+  doc.opacity(mode === "logo" ? 0.3 : 0.3);
+
+  if (mode === "logo") {
+    const size = 240;
+    const x = (PAGE_W - size) / 2;
+    const y = (PAGE_H - size) / 2;
+    doc.image(logoPath, x, y, { width: size });
+  } else {
+    const text = (company.name ?? "SUNIL JEWELLERS").toUpperCase();
+    doc.translate(PAGE_W / 2, PAGE_H / 2);
+    doc.rotate(-35);
+    doc
+      .font("heading")
+      .fontSize(42)
+      .fillColor(CLR.gold) // or CLR.black for neutral grey
+      .text(text, -260, -24, {
+        width: 520,
+        align: "center",
+        lineBreak: false,
+      });
+  }
+
+  doc.restore();
+};
+
 // ─── 6. Outer border ─────────────────────────────────────────────────────────
 const drawOuterBorder = (doc) =>
   strokeRect(
@@ -855,6 +888,7 @@ export const createPDF = async (invoice, res = null) => {
     generateCustomerInfo(doc, invoice, company);
     generateItemsTable(doc, invoice, company);
     generateFooter(doc, company, invoice);
+    drawWatermark(doc, company);
     drawOuterBorder(doc);
   } finally {
     doc.end();
