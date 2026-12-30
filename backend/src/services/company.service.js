@@ -37,8 +37,9 @@ export const updateCompanyDetails = async (data) => {
 //customer services
 export const createCustomerData = async (data, companyId, userId) => {
   logger.info("Adding customer data", data);
-  const { address = "", name = "", phone = "" } = data;
+  const { address = "", name = "", phone = "", pan = "" } = data;
   if (!phone?.trim()) return;
+  const normalizedPan = pan?.trim().toUpperCase() || "";
   const formatName = (str = "") =>
     str
       .trim()
@@ -55,6 +56,7 @@ export const createCustomerData = async (data, companyId, userId) => {
       customerName,
       customerPhone: phone.trim(),
       customerAddress: address.trim(),
+      ...(normalizedPan ? { customerPan: normalizedPan } : {}),
       companyId,
       userId,
     });
@@ -65,6 +67,8 @@ export const createCustomerData = async (data, companyId, userId) => {
       updates.customerAddress = address.trim();
     if (!existingCustomer.customerName?.trim() && customerName)
       updates.customerName = customerName;
+    if (normalizedPan && existingCustomer.customerPan !== normalizedPan)
+      updates.customerPan = normalizedPan;
     if (Object.keys(updates).length)
       await CustomerModel.updateOne({ _id: existingCustomer._id }, { $set: updates });
   }

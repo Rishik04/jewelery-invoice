@@ -286,6 +286,9 @@ const generateCustomerInfo = (doc, invoice, company) => {
     invoice.customer?.address ?? "",
     `State: ${company.address?.state ?? ""}  |  Code: ${company.address?.statecode ?? ""}`,
     `Ph: ${invoice.customer?.phone ?? ""}`,
+    ...(invoice.customer?.pan
+      ? [`PAN: ${String(invoice.customer.pan).toUpperCase()}`]
+      : []),
   ];
   custLines.forEach((line) => {
     doc
