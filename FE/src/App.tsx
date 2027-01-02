@@ -10,6 +10,8 @@ import { JSX } from "react";
 import MonthlyAnalyticsPage from "./pages/MonthlyAnalytics";
 import CustomerInsightsPage from "./pages/CustomerInsights";
 import SendWishesPage from "./pages/SendWishes";
+import ProfilePage from "./pages/ProfilePage";
+import SettingsPage from "./pages/SettingsPage";
 
 const isLoggedIn = () => !!localStorage.getItem("token");
 
@@ -41,6 +43,8 @@ function App() {
           <Route path="analytics" element={<MonthlyAnalyticsPage />} />
           <Route path="customer-insights" element={<CustomerInsightsPage />} />
           <Route path="send-wishes" element={<SendWishesPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="settings" element={<SettingsPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

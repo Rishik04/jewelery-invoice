@@ -4,6 +4,7 @@ import PDFDocument from "pdfkit";
 import CompanyModel from "../model/companyModel.js";
 import { convertAmountToIndianWords } from "../utils/converision.js";
 import { logger } from "../utils/logger.js";
+import QRCode from "qrcode";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const IMAGE_PATH = path.join(process.cwd(), "src", "public", "images");
@@ -18,7 +19,7 @@ const COL = {
   GROSS_WT: 5,
   METAL_WT: 6,
   RATE: 7,
-  MAKING: 8,
+  VADD: 8,
   SGST: 9,
   CGST: 10,
   AMOUNT: 11,
@@ -54,7 +55,7 @@ const PAGE_W = 595.28;
 const PAGE_H = 841.89;
 const M = 28;
 const CONTENT_W = PAGE_W - M * 2; // 539.28
-const FOOTER_H = 175; // tightened since rate band + some fields removed
+const FOOTER_H = 185;
 
 // ─── Palette ──────────────────────────────────────────────────────────────────
 const CLR = {
@@ -71,21 +72,31 @@ const CLR = {
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-const fmt = (v) => {
-  const n = Number(v);
-  return isNaN(n) ? "0.00" : n.toFixed(2);
-};
 const fmtIN = (v) => {
   const n = Number(v);
   return isNaN(n)
     ? "0.00"
-    : n.toLocaleString("en-IN", { minimumFractionDigits: 2 });
+    : n.toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
 };
 
-const getGSTRate = (inv, co) => inv.gstRate ?? co?.gstRate ?? 1.5;
+const fmtIntIN = (v) => {
+  const n = Number(v);
+  return isNaN(n) ? "0" : n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
+};
+
+const getGSTRate = (inv, co) => {
+  const s = co?.invoiceSettings;
+  if (inv.gstRate !== undefined) return Number(inv.gstRate);
+  if (s?.cgstRate !== undefined) return Number(s.cgstRate);
+  if (s?.sgstRate !== undefined) return Number(s.sgstRate);
+  return Number(co?.gstRate ?? 1.5);
+};
 const calcGST = (val, r) => (val * r) / 100;
 const colTotal = (rows, ci) =>
-  rows.reduce((s, r) => s + parseFloat(r[ci] || 0), 0).toFixed(2);
+  rows.reduce((s, r) => s + (parseFloat(String(r[ci] ?? 0).replace(/,/g, "")) || 0), 0);
 
 const roundOff = (total) => {
   const rounded = Math.round(total);
@@ -105,13 +116,15 @@ const fmtDate = (d) =>
   });
 
 const fmtYear = (d) => {
-  const y = new Date(d || Date.now()).getFullYear();
-  return `${y}-${y + 1}`;
+  const dt = new Date(d || Date.now());
+  const y = dt.getMonth() >= 3 ? dt.getFullYear() : dt.getFullYear() - 1;
+  return `${y}-${String(y + 1).slice(-2)}`;
 };
 
 const fullAddr = (a) => {
   if (!a) return "";
-  return [a.street, [a.city, a.state, a.pincode].filter(Boolean).join(", ")]
+  return [a.street, a.city, a.state, a.pincode]
+    .map((p) => String(p ?? "").trim())
     .filter(Boolean)
     .join(", ");
 };
@@ -162,51 +175,59 @@ const strokeRect = (doc, x, y, w, h, col = CLR.rule, lw = 0.4) =>
   doc.save().strokeColor(col).lineWidth(lw).rect(x, y, w, h).stroke().restore();
 
 // ─── 1. HEADER ───────────────────────────────────────────────────────────────
-// Removed: gold top rule, monogram circle, tagline, address line, GSTIN line
-// Kept:    "CUSTOMER COPY" stamp, brand name (centred), GST INVOICE badge, bottom rule
 const generateHeader = (doc, company) => {
   let y = M;
 
   // "CUSTOMER COPY" stamp — top right
   doc
-    .font("bold")
-    .fontSize(7)
+    .font("semiBold")
+    .fontSize(6.5)
     .fillColor(CLR.light)
-    .text("CUSTOMER COPY", PAGE_W - M - 72, y, { lineBreak: false });
+    .text("CUSTOMER COPY", PAGE_W - M - 84, y + 3, {
+      width: 84,
+      align: "right",
+      characterSpacing: 0.6,
+      lineBreak: false,
+    });
 
   // GST INVOICE gold badge — centred
-  const badgeW = 82,
-    badgeH = 14;
+  // TAX INVOICE — centred (plain text, no filled box)
+  const badgeW = 100,
+    badgeH = 15;
   const bx = PAGE_W / 2 - badgeW / 2;
-  fillRect(doc, bx, y, badgeW, badgeH, CLR.gold);
   doc
     .font("bold")
     .fontSize(7.5)
-    .fillColor(CLR.white)
-    .text("GST  INVOICE", bx, y + 3.5, { width: badgeW, align: "center" });
+    .fillColor(CLR.gold) // use CLR.dark if you mainly print in B&W
+    .text("TAX INVOICE", bx, y + 4, {
+      width: badgeW,
+      align: "center",
+      characterSpacing: 1.4,
+      lineBreak: false,
+    });
 
   y += badgeH + 8;
 
   // Brand name — centred, full width
   doc
     .font("heading")
-    .fontSize(20)
+    .fontSize(22)
     .fillColor(CLR.black)
-    .text(company.name.toUpperCase(), M, y + 3, {
+    .text((company.name ?? "").toUpperCase(), M, y + 2, {
       width: CONTENT_W,
       align: "center",
+      characterSpacing: 1.0,
       lineBreak: false,
     });
 
-  y += 30; // brand name height
+  y += 32;
 
-  // Section bottom rule
-  hline(doc, y + 10, M, PAGE_W - M, 0.6, CLR.ruleHard);
+  // Subtle gold accent + hard rule
+  hline(doc, y + 8, M, PAGE_W - M, 0.7, CLR.ruleHard);
   doc.y = y + 15;
 };
 
 // ─── 2. SELLER + CUSTOMER INFO ────────────────────────────────────────────────
-// No changes — kept exactly as-is
 const generateCustomerInfo = (doc, invoice, company) => {
   const topY = doc.y;
   const midX = PAGE_W / 2 + 2;
@@ -214,99 +235,109 @@ const generateCustomerInfo = (doc, invoice, company) => {
   // ── LEFT: Seller
   doc
     .font("bold")
-    .fontSize(7)
+    .fontSize(6.5)
     .fillColor(CLR.light)
-    .text("TAX INVOICE", M, topY, { lineBreak: false });
-  doc
-    .font("bold")
-    .fontSize(7)
-    .fillColor(CLR.dark)
-    .text(`  |  ${invoice.invoiceNumber ?? ""}`, doc.x, topY, {
+    .text("SELLER DETAILS", M, topY, {
+      characterSpacing: 0.7,
       lineBreak: false,
     });
 
   let ly = topY + 11;
-  doc.font("bold").fontSize(9).fillColor(CLR.black).text(company.name, M, ly);
-  ly = doc.y + 1;
+  doc.font("bold").fontSize(9.5).fillColor(CLR.black).text(company.name, M, ly);
+  ly = doc.y + 1.5;
 
   const phone = Array.isArray(company.phone)
     ? company.phone.join(" / ")
     : (company.phone ?? "");
+  const stateCode = company.address?.statecode ?? "20";
+
   const sellerLines = [
     fullAddr(company.address),
     `Ph: ${phone}`,
     `GSTIN: ${company.gstin ?? ""}`,
-    `HM No.: ${company.hallMarkNumber ?? ""}  |  State Code: ${company.address?.statecode ?? "20"}`,
-    `Email: ${company.email ?? ""}`,
+    `HM No.: ${company.hallMarkNumber ?? ""}  |  State Code: ${stateCode}`,
+    ...(company.email ? [`Email: ${company.email}`] : []),
   ];
   sellerLines.forEach((line) => {
     doc
       .font("normal")
       .fontSize(7.5)
       .fillColor(CLR.mid)
-      .text(line, M, ly, { width: midX - M - 10 });
-    ly = doc.y + 1;
+      .text(line, M, ly, { width: midX - M - 12 });
+    ly = doc.y + 1.2;
   });
   const leftEndY = ly;
 
-  // ── RIGHT: Doc info + Customer
+  // ── RIGHT: Invoice metadata + Customer
   let ry = topY;
   doc
     .font("bold")
     .fontSize(7.5)
     .fillColor(CLR.dark)
-    .text(invoice.invoiceNumber ?? "", midX, ry, { lineBreak: false });
+    .text(`Invoice No: ${invoice.invoiceNumber ?? ""}`, midX, ry, {
+      lineBreak: false,
+    });
   doc
     .font("normal")
     .fontSize(7)
     .fillColor(CLR.mid)
     .text(
-      `   Date: ${fmtDate(invoice.createdAt)}   |   Year: ${fmtYear(invoice.createdAt)}`,
+      `  |  Date: ${fmtDate(invoice.createdAt)}  |  FY: ${fmtYear(invoice.createdAt)}`,
       doc.x,
-      ry,
+      ry + 0.3,
       { lineBreak: false },
     );
 
-  ry += 13;
+  ry += 11;
+  doc
+    .font("normal")
+    .fontSize(6.5)
+    .fillColor(CLR.light)
+    .text("Tax Payable on Reverse Charge: No", midX, ry, { lineBreak: false });
+
+  ry += 12;
   doc
     .font("bold")
-    .fontSize(7)
+    .fontSize(6.5)
     .fillColor(CLR.light)
-    .text("CUSTOMER DETAILS", midX, ry);
+    .text("CUSTOMER DETAILS", midX, ry, { characterSpacing: 0.7 });
   ry = doc.y + 2;
 
   doc
     .font("bold")
-    .fontSize(9)
+    .fontSize(9.5)
     .fillColor(CLR.black)
     .text(invoice.customer?.name ?? "", midX, ry);
-  ry = doc.y + 1;
+  ry = doc.y + 1.5;
 
+  const custState = invoice.customer?.state ?? company.address?.state ?? "";
+  const custStateCode = invoice.customer?.statecode ?? company.address?.statecode ?? "";
   const custLines = [
     invoice.customer?.address ?? "",
-    `State: ${company.address?.state ?? ""}  |  Code: ${company.address?.statecode ?? ""}`,
+    `Place of Supply: ${custState}${custStateCode ? ` (${custStateCode})` : ""}`,
     `Ph: ${invoice.customer?.phone ?? ""}`,
     ...(invoice.customer?.pan
       ? [`PAN: ${String(invoice.customer.pan).toUpperCase()}`]
       : []),
-  ];
+  ].filter(Boolean);
+
   custLines.forEach((line) => {
     doc
       .font("normal")
       .fontSize(7.5)
       .fillColor(CLR.mid)
       .text(line, midX, ry, { width: PAGE_W - M - midX - 4 });
-    ry = doc.y + 1;
+    ry = doc.y + 1.2;
   });
   const rightEndY = ry;
 
   const sectionH = Math.max(leftEndY, rightEndY) - topY + 6;
 
   // Vertical divider between columns
-  vline(doc, midX - 4, topY - 5, topY + sectionH + 5, 0.4, CLR.rule);
+  vline(doc, midX - 8, topY - 4, topY + sectionH + 4, 0.4, CLR.rule);
 
-  hline(doc, topY + sectionH + 5, M, PAGE_W - M, 0.6, CLR.ruleHard);
-  doc.y = topY + sectionH + 20;
+  hline(doc, topY + sectionH + 4, M, PAGE_W - M, 0.7, CLR.ruleHard);
+  doc.y = topY + sectionH + 18;
 };
 
 // ─── 3. ITEMS TABLE ──────────────────────────────────────────────────────────
@@ -314,72 +345,72 @@ const buildRows = (invoice, rate) =>
   (invoice.items ?? []).map((item) => {
     const metalVal = Number(item.total) || 0;
     const makingCharges = Number(item.makingCharges) || 0;
+    const otherCharges = Number(item.otherCharges) || 0;
     const baseAmount = metalVal + makingCharges;
     const gst = calcGST(baseAmount, rate);
-    const grossWt = Number(item.weight ?? 0).toFixed(3);
+    const grossWt = Number(item.grossWeight ?? item.weight ?? 0).toFixed(3);
     const metalWt = Number(item.weight ?? 0).toFixed(3);
-    const goldRate = Number(item.rate * 10) ?? 0;
-    // const rate = Number(item.rate ?? 0)
+    const goldRate = Number(item.rate ?? 0) * 10;
+    const desc = item.huid
+      ? `${item.name ?? ""} (${item.huid})`
+      : (item.name ?? "");
 
     return [
-      categories[item.category] ?? "", // COL.TYPE    0
-      item.name ?? "", // COL.NAME    1
-      item.hsnNumber ?? "", // COL.HSN     2
-      item.karat ?? "", // COL.KARAT   3
-      `${item.quantity ?? 1}N`, // COL.QTY     4
+      categories[item.category] ?? "", // COL.TYPE     0
+      desc, // COL.NAME     1
+      item.hsnNumber ?? "", // COL.HSN      2
+      item.karat ?? "", // COL.KARAT    3
+      `${item.quantity ?? 1}N`, // COL.QTY      4
       grossWt, // COL.GROSS_WT 5
-      metalWt, // COL.METAL_WT 7
-      goldRate, // COL.STONE_WT 6  (kept in data, not shown)
-      fmt(makingCharges), // COL.MAKING  8
-      fmt(gst), // COL.SGST    9
-      fmt(gst), // COL.CGST    10
-      fmt(baseAmount + gst * 2 + item.otherCharges), // COL.AMOUNT  11
+      metalWt, // COL.METAL_WT 6
+      fmtIntIN(goldRate), // COL.RATE     7
+      fmtIN(makingCharges), // COL.VADD     8
+      fmtIN(gst), // COL.SGST     9
+      fmtIN(gst), // COL.CGST     10
+      fmtIN(baseAmount + gst * 2 + otherCharges), // COL.AMOUNT   11
     ];
   });
 
 const generateItemsTable = (doc, invoice, company) => {
   const rate = getGSTRate(invoice, company);
   const rows = buildRows(invoice, rate);
+  const rateLabel = `${rate.toFixed(2)}%`;
 
-  // 11 visible columns (Net Stone Wt removed)
-  // Widths must sum to CONTENT_W = 539.28
   const cols = [
-    { label: "Type", w: 30, align: "center" },
-    { label: "HSN", w: 28, align: "center" },
-    { label: "Product Description", w: 85, align: "center" },
-    { label: "Purity", w: 36, align: "center" },
-    { label: "Qty", w: 20, align: "center" },
-    { label: "Gross\nWt (g)", w: 38, align: "center" },
-    { label: "Net\nWt (g)", w: 38, align: "center" },
-    { label: "Rate\n(₹/10g)", w: 40, align: "right" },
-    { label: "Making\nChgs (₹)", w: 44, align: "right" },
-    { label: "CGST\n1.50%", w: 40, align: "right" },
-    { label: "SGST\n1.50%", w: 40, align: "right" },
-    { label: "Product Value (₹)", w: 100, align: "right" }, // last col stretched below
+    { label: "Type", w: 28, align: "center" },
+    { label: "HSN", w: 30, align: "center" },
+    { label: "Product Description", w: 96, align: "left" },
+    { label: "Purity", w: 34, align: "center" },
+    { label: "Qty", w: 22, align: "center" },
+    { label: "Gross\nWt (g)", w: 40, align: "right" },
+    { label: "Net\nWt (g)", w: 40, align: "right" },
+    { label: "Rate\n(₹/10g)", w: 46, align: "right" },
+    { label: "VADD\n(₹)", w: 46, align: "right" },
+    { label: `CGST\n${rateLabel}`, w: 42, align: "right" },
+    { label: `SGST\n${rateLabel}`, w: 42, align: "right" },
+    { label: "Product Value\n(₹)", w: 73, align: "right" },
   ];
-  // Stretch last column to fill exactly
-  cols[cols.length - 1].w += CONTENT_W + 16 - cols.reduce((s, c) => s + c.w, 0);
+  const tableX = M - 8;
+  const tableW = CONTENT_W + 16;
+  cols[cols.length - 1].w += tableW - cols.reduce((s, c) => s + c.w, 0);
 
-  // Display row — skip STONE_WT (COL 6), keep everything else in order
   const displayRows = rows.map((r) => [
-    r[COL.TYPE], // 0
-    r[COL.HSN], // 1
-    r[COL.NAME], // 2
-    r[COL.KARAT], // 3
-    r[COL.QTY], // 4
-    r[COL.GROSS_WT], // 5
-    r[COL.METAL_WT], // 6
-    r[COL.RATE], // 7  (was 7 — stone wt skipped)
-    r[COL.MAKING], // 8
-    r[COL.SGST], // 9
-    r[COL.CGST], // 10
-    r[COL.AMOUNT], // 11
+    r[COL.TYPE],
+    r[COL.HSN],
+    r[COL.NAME],
+    r[COL.KARAT],
+    r[COL.QTY],
+    r[COL.GROSS_WT],
+    r[COL.METAL_WT],
+    r[COL.RATE],
+    r[COL.VADD],
+    r[COL.SGST],
+    r[COL.CGST],
+    r[COL.AMOUNT],
   ]);
 
   const HEADER_H = 26;
-  const ROW_H = 20;
-  const tableX = M - 8;
-  const tableW = CONTENT_W + 16;
+  const ROW_H = 21;
   let y = doc.y;
   const tableTop = y;
 
@@ -408,7 +439,7 @@ const generateItemsTable = (doc, invoice, company) => {
     x += col.w;
   });
 
-  // ── Data rows
+  // ── Data rows (calmer font hierarchy: only Product Value is semiBold)
   y += HEADER_H;
   displayRows.forEach((row, ri) => {
     fillRect(
@@ -423,12 +454,11 @@ const generateItemsTable = (doc, invoice, company) => {
 
     x = tableX;
     cols.forEach((col, ci) => {
-      // Bold numeric cols from Making onwards (ci >= 7 in 11-col layout)
       doc
-        .font(ci >= 7 ? "semiBold" : "normal")
-        .fontSize(8)
+        .font(ci === 11 ? "semiBold" : "normal")
+        .fontSize(7.5)
         .fillColor(CLR.dark)
-        .text(String(row[ci] ?? ""), x + 3, y + 6, {
+        .text(String(row[ci] ?? ""), x + 3, y + 6.5, {
           width: col.w - 6,
           align: col.align,
           lineBreak: false,
@@ -438,58 +468,57 @@ const generateItemsTable = (doc, invoice, company) => {
     y += ROW_H;
   });
 
-  // ── Totals row
+  // ── Totals row (all numeric columns summed)
   fillRect(doc, tableX, y, tableW, ROW_H, CLR.bgHead);
   hline(doc, y, tableX, tableX + tableW, 0.8, CLR.ruleHard);
 
-  const totalItems = displayRows.length;
-  const totalGrossW = parseFloat(colTotal(rows, COL.GROSS_WT)).toFixed(3);
-  const totalAmt = parseFloat(colTotal(rows, COL.AMOUNT));
+  const totalQty = (invoice.items ?? []).reduce(
+    (s, i) => s + Number(i.quantity ?? 1),
+    0,
+  );
+  const totalGrossW = colTotal(rows, COL.GROSS_WT).toFixed(3);
+  const totalNetW = colTotal(rows, COL.METAL_WT).toFixed(3);
+  const totalVadd = colTotal(rows, COL.VADD);
+  const totalCgst = colTotal(rows, COL.SGST);
+  const totalSgst = colTotal(rows, COL.CGST);
+  const totalAmt = colTotal(rows, COL.AMOUNT);
 
-  // "Total" label
-  doc
-    .font("bold")
-    .fontSize(8)
-    .fillColor(CLR.dark)
-    .text("Total", tableX + 3, y + 6, { lineBreak: false });
+  const totalsDisplay = [
+    "",
+    "",
+    "Total",
+    "",
+    `${totalQty}N`,
+    totalGrossW,
+    totalNetW,
+    "",
+    fmtIN(totalVadd),
+    fmtIN(totalCgst),
+    fmtIN(totalSgst),
+    fmtIN(totalAmt),
+  ];
 
-  // Qty total — right-aligned inside first 5 cols
-  doc
-    .font("bold")
-    .fontSize(8)
-    .fillColor(CLR.dark)
-    .text(`${totalItems}N`, tableX + 3, y + 6, {
-      width: cols.slice(0, 5).reduce((s, c) => s + c.w, 0) - 6,
-      align: "right",
-      lineBreak: false,
-    });
-
-  // Gross wt total — right-aligned inside first 6 cols
-  doc
-    .font("bold")
-    .fontSize(8)
-    .fillColor(CLR.dark)
-    .text(totalGrossW, tableX + 3, y + 6, {
-      width: cols.slice(0, 6).reduce((s, c) => s + c.w, 0) - 6,
-      align: "right",
-      lineBreak: false,
-    });
-
-  // Amount total — right-aligned to full width
-  doc
-    .font("bold")
-    .fontSize(8)
-    .fillColor(CLR.dark)
-    .text(fmtIN(totalAmt), tableX + 3, y + 6, {
-      width: tableW - 6,
-      align: "right",
-      lineBreak: false,
-    });
+  x = tableX;
+  cols.forEach((col, ci) => {
+    const val = totalsDisplay[ci];
+    if (val) {
+      doc
+        .font("bold")
+        .fontSize(7.5)
+        .fillColor(CLR.dark)
+        .text(val, x + 3, y + 6.5, {
+          width: col.w - 6,
+          align: ci === 2 ? "left" : col.align,
+          lineBreak: false,
+        });
+    }
+    x += col.w;
+  });
 
   y += ROW_H;
   hline(doc, y, tableX, tableX + tableW, 0.8, CLR.ruleHard);
 
-  // Outer border + vertical column dividers (full table height)
+  // Outer border + vertical column dividers
   strokeRect(doc, tableX, tableTop, tableW, y - tableTop, CLR.ruleHard, 0.5);
   x = tableX;
   cols.slice(0, -1).forEach((col) => {
@@ -497,10 +526,13 @@ const generateItemsTable = (doc, invoice, company) => {
     vline(doc, x, tableTop, y, 0.3, CLR.rule);
   });
 
-  doc.y = y + 10;
+  doc.y = y + 12;
 
   // ── Totals calculation
-  const otherChargesTotal = invoice.items.reduce((sum, i)=>(sum + i.otherCharges), 0)
+  const otherChargesTotal = (invoice.items ?? []).reduce(
+    (sum, i) => sum + (Number(i.otherCharges) || 0),
+    0,
+  );
   const netInvoice = totalAmt;
   const rateMulti = 1 + (rate / 100) * 2;
   const preGSTTotal = (netInvoice - otherChargesTotal) / rateMulti;
@@ -513,8 +545,8 @@ const generateItemsTable = (doc, invoice, company) => {
     rate,
     preGSTTotal,
     gstAmt,
+    otherChargesTotal,
     rounded,
-    rows,
     invoice,
   });
 
@@ -524,33 +556,39 @@ const generateItemsTable = (doc, invoice, company) => {
 // ─── 4. TOTALS SECTION ───────────────────────────────────────────────────────
 const drawTotalsSection = (
   doc,
-  { tableX, tableW, rate, preGSTTotal, gstAmt, rounded, rows, invoice },
+  {
+    tableX,
+    tableW,
+    rate,
+    preGSTTotal,
+    gstAmt,
+    otherChargesTotal,
+    rounded,
+    invoice,
+  },
 ) => {
   const y0 = doc.y;
   const leftW = tableW * 0.55;
   const rightW = tableW - leftW;
   const rightX = tableX + leftW;
 
-  // ── LEFT: Payment details (3 columns)
+  // ── LEFT: Payment details
   doc
     .font("bold")
-    .fontSize(7)
+    .fontSize(6.5)
     .fillColor(CLR.light)
-    .text("PAYMENT DETAILS", tableX + 4, y0);
+    .text("PAYMENT DETAILS", tableX + 4, y0, { characterSpacing: 0.7 });
 
-  const PAY_H = 15;
-  const payTop = doc.y + 2;
+  const PAY_H = 16;
+  const payTop = doc.y + 3;
 
-  // 3 cols — widths must sum to leftW
   const payCols = [
-    { label: "Payment Mode", w: leftW * 0.35 },
+    { label: "Payment Mode", w: leftW * 0.34 },
     { label: "Customer", w: leftW * 0.38 },
-    { label: "Amount (₹)", w: leftW * 0.27 },
+    { label: "Amount (₹)", w: leftW * 0.28 },
   ];
-  // Stretch last pay col to fill exactly
   payCols[payCols.length - 1].w += leftW - payCols.reduce((s, c) => s + c.w, 0);
 
-  // Pay header
   fillRect(doc, tableX, payTop, leftW, PAY_H, CLR.bgHead);
   hline(doc, payTop + PAY_H, tableX, tableX + leftW, 0.5, CLR.ruleHard);
   strokeRect(doc, tableX, payTop, leftW, PAY_H * 3, CLR.rule, 0.4);
@@ -561,7 +599,7 @@ const drawTotalsSection = (
       .font("bold")
       .fontSize(6.5)
       .fillColor(CLR.dark)
-      .text(pc.label, px + 2, payTop + 4.5, {
+      .text(pc.label, px + 2, payTop + 5, {
         width: pc.w - 4,
         align: "center",
         lineBreak: false,
@@ -570,7 +608,7 @@ const drawTotalsSection = (
   });
 
   const custName = invoice.customer?.name ?? "";
-  const payData = ["Cash/UPI", custName, fmtIN(rounded.rounded)];
+  const payData = ["Cash / UPI", custName, fmtIN(rounded.rounded)];
   const payTotR = ["Total Amount Paid", "", fmtIN(rounded.rounded)];
 
   [payData, payTotR].forEach((row, ri) => {
@@ -585,7 +623,7 @@ const drawTotalsSection = (
         .font(ri === 1 ? "bold" : "normal")
         .fontSize(7.5)
         .fillColor(CLR.dark)
-        .text(String(row[ci] ?? ""), px + 2, rowY + 4, {
+        .text(String(row[ci] ?? ""), px + 2, rowY + 4.5, {
           width: pc.w - 4,
           align: "center",
           lineBreak: false,
@@ -594,7 +632,7 @@ const drawTotalsSection = (
     });
   });
 
-  // ── RIGHT: Charges breakdown (no Scheme Discount row)
+  // ── RIGHT: Charges breakdown
   const chargeRows = [
     {
       label: "Taxable Amount",
@@ -613,7 +651,7 @@ const drawTotalsSection = (
     },
     {
       label: "Other Charges",
-      val: `${CURRENCY} ${invoice.items.reduce((sum, i)=>{return sum + i.otherCharges}, 0)}`,
+      val: `${CURRENCY} ${fmtIN(otherChargesTotal)}`,
       bold: false,
     },
     { label: "Round Off", val: `${CURRENCY} ${rounded.display}`, bold: false },
@@ -631,8 +669,8 @@ const drawTotalsSection = (
     const isLast = i === chargeRows.length - 1;
 
     if (isLast) {
-      cry += 10;
-      fillRect(doc, rightX, cry, rightW, CR_H + 2, CLR.bgHead);
+      cry += 8;
+      fillRect(doc, rightX, cry, rightW, CR_H + 3, CLR.bgHead);
       hline(doc, cry, rightX, rightX + rightW, 0.8, CLR.dark);
     }
 
@@ -640,8 +678,8 @@ const drawTotalsSection = (
       .font(cr.bold ? "bold" : "normal")
       .fontSize(isLast ? 8 : 7.5)
       .fillColor(isLast ? CLR.black : CLR.mid)
-      .text(cr.label, rightX + 4, cry + (isLast ? 3 : 2), {
-        width: rightW / 2,
+      .text(cr.label, rightX + 6, cry + (isLast ? 4 : 2), {
+        width: rightW * 0.6,
         lineBreak: false,
       });
 
@@ -649,58 +687,59 @@ const drawTotalsSection = (
       .font(cr.bold ? "bold" : "semiBold")
       .fontSize(isLast ? 8 : 7.5)
       .fillColor(isLast ? CLR.black : CLR.dark)
-      .text(cr.val, rightX + 4, cry + (isLast ? 3 : 2), {
-        width: rightW - 8,
+      .text(cr.val, rightX + 6, cry + (isLast ? 4 : 2), {
+        width: rightW - 12,
         align: "right",
         lineBreak: false,
       });
 
     if (isLast)
-      hline(doc, cry + CR_H + 2, rightX, rightX + rightW, 0.8, CLR.dark);
+      hline(doc, cry + CR_H + 3, rightX, rightX + rightW, 0.8, CLR.dark);
   });
 
-  const sectionBottom = y0 + chargeRows.length * CR_H + 6;
+  const sectionBottom = y0 + chargeRows.length * CR_H + 10;
 
-  // Divider between payment (left) and charges (right)
-  vline(doc, rightX, y0 - 10, sectionBottom + 32, 0.4, CLR.rule);
-
-  doc.y = sectionBottom + 10;
+  // Vertical divider between payment (left) and charges (right)
+  vline(doc, rightX, y0 - 12, sectionBottom + 34, 0.4, CLR.rule);
 
   // ── Amount in words
   doc
     .font("bold")
-    .fontSize(7.5)
+    .fontSize(7)
+    .fillColor(CLR.mid)
+    .text("Amount in Words: ", rightX + 6, sectionBottom + 8, {
+      continued: true,
+      width: rightW - 12,
+    })
+    .font("semiBold")
     .fillColor(CLR.dark)
-    .text(
-      `Value in Words:- ${convertAmountToIndianWords(rounded.rounded)}`,
-      rightX + 4,
-      sectionBottom + 10,
-      { width: rightW - 8 },
-    );
+    .text(convertAmountToIndianWords(rounded.rounded), { width: rightW - 12 });
 
-  doc.y = sectionBottom + 10;
-  hline(doc, sectionBottom + 32, tableX, rightX + rightW, 0.8, CLR.ruleHard);
-  doc.y += 4;
+  hline(doc, sectionBottom + 34, tableX, tableX + tableW, 0.7, CLR.ruleHard);
+  doc.y = sectionBottom + 40;
 };
 
 // ─── 5. FOOTER ───────────────────────────────────────────────────────────────
-const generateFooter = (doc, company, invoice) => {
-  const FOOTER_TOP = PAGE_H - FOOTER_H - 30;
+const generateFooter = (doc, company, invoice, qrBuffer = null) => {
+  const FOOTER_TOP = PAGE_H - FOOTER_H - 28;
   if (doc.y > FOOTER_TOP - 10) doc.addPage();
   doc.y = FOOTER_TOP;
 
-  hline(doc, FOOTER_TOP, M, PAGE_W - M, 0.6, CLR.ruleHard);
+  hline(doc, FOOTER_TOP, M, PAGE_W - M, 0.7, CLR.ruleHard);
 
   const tcW = CONTENT_W * 0.6;
-  const sigW = CONTENT_W - tcW - 8;
-  const sigX = M + tcW + 8;
+  const sigW = CONTENT_W - tcW - 10;
+  const sigX = M + tcW + 10;
+
+  const qrSize = 64;
+  const termsW = qrBuffer ? tcW - qrSize - 16 : tcW - 6;
 
   // ── Terms & Conditions
   doc
     .font("bold")
-    .fontSize(7.5)
+    .fontSize(7)
     .fillColor(CLR.dark)
-    .text("Terms & Conditions:", M, FOOTER_TOP + 7);
+    .text("Terms & Conditions:", M, FOOTER_TOP + 8);
 
   const terms = company.termsConditions ?? [];
   terms.forEach((term, i) => {
@@ -708,34 +747,60 @@ const generateFooter = (doc, company, invoice) => {
       .font("normal")
       .fontSize(6.5)
       .fillColor(CLR.mid)
-      .text(`${i + 1}. ${term}`, M, doc.y + 1, { width: tcW - 4 });
+      .text(`${i + 1}. ${term}`, M, doc.y + 1.5, { width: termsW });
   });
 
-  // Customer name line (no signature line — removed)
+  // ── QR code box (between Terms & Conditions and Signatory)
+  if (qrBuffer) {
+    const qrX = M + tcW - qrSize - 6;
+    const qrY = FOOTER_TOP + 10;
+    const qrMode = company.invoiceSettings?.qrMode ?? "off";
+    const qrCaptions = {
+      upi: "Scan to Pay (UPI)",
+      invoice_details: "Invoice Details",
+      google_review: "Review Us",
+      whatsapp: "WhatsApp Us",
+    };
+    const qrCaption = qrCaptions[qrMode] ?? "Scan QR";
+
+    strokeRect(doc, qrX - 3, qrY - 3, qrSize + 6, qrSize + 16, CLR.rule, 0.4);
+    doc.image(qrBuffer, qrX, qrY, { width: qrSize, height: qrSize });
+    doc
+      .font("semiBold")
+      .fontSize(5.8)
+      .fillColor(CLR.mid)
+      .text(qrCaption, qrX - 2, qrY + qrSize + 3, {
+        width: qrSize + 4,
+        align: "center",
+        lineBreak: false,
+      });
+  }
+
+  // Customer acknowledgement line
   doc
     .font("normal")
-    .fontSize(7)
-    .fillColor(CLR.mid)
+    .fontSize(6.5)
+    .fillColor(CLR.light)
     .text(
       "Read & understood. Agreed to terms and conditions.",
       M,
-      FOOTER_TOP + FOOTER_H - 45,
+      FOOTER_TOP + FOOTER_H - 38,
       { width: tcW },
     );
   doc
-    .font("bold")
+    .font("semiBold")
     .fontSize(7)
     .fillColor(CLR.dark)
     .text(`Customer: ${invoice?.customer?.name ?? ""}`, M, doc.y + 2);
 
-  // ── Authorised signatory box
-  const sigBoxY = FOOTER_TOP + 7;
-  const sigBoxH = 72;
+  // ── Authorised signatory box (fixed stamp clearance)
+  const sigBoxY = FOOTER_TOP + 8;
+  const sigBoxH = 84;
   strokeRect(doc, sigX, sigBoxY, sigW, sigBoxH, CLR.rule, 0.4);
 
   doc
     .font("bold")
-    .fontSize(8)
+    .fontSize(7.5)
     .fillColor(CLR.dark)
     .text(`For ${company.name}`, sigX, sigBoxY + 6, {
       width: sigW,
@@ -744,19 +809,24 @@ const generateFooter = (doc, company, invoice) => {
 
   const logoPath = path.join(IMAGE_PATH, "logo.png");
   if (fs.existsSync(logoPath)) {
-    doc.image(logoPath, sigX + sigW / 2 - 28, sigBoxY + 20, { width: 56 });
+    // Fit strictly within 46x46 above "Authorised Signatory" so it never overlaps
+    doc.image(logoPath, sigX + (sigW - 46) / 2, sigBoxY + 20, {
+      fit: [46, 46],
+      align: "center",
+      valign: "center",
+    });
   }
 
   doc
     .font("normal")
-    .fontSize(7)
+    .fontSize(6.5)
     .fillColor(CLR.light)
     .text("Authorised Signatory", sigX, sigBoxY + sigBoxH - 12, {
       width: sigW,
       align: "center",
     });
 
-  // ── Bank details box (height driven by field count)
+  // ── Bank details box
   if (company.bank) {
     const bankFields = [
       { label: "Bank", value: company.bank.bankName ?? "" },
@@ -766,25 +836,25 @@ const generateFooter = (doc, company, invoice) => {
       { label: "IFSC", value: company.bank.ifsc ?? "" },
     ];
     const LINE_H = 12;
-    const bankBoxH = 14 + bankFields.length * LINE_H + 4;
-    const bankY = sigBoxY + sigBoxH + 5;
+    const bankBoxH = 16 + bankFields.length * LINE_H + 4;
+    const bankY = sigBoxY + sigBoxH + 6;
 
     strokeRect(doc, sigX, bankY, sigW, bankBoxH, CLR.rule, 0.4);
     doc
       .font("bold")
-      .fontSize(7)
+      .fontSize(6.8)
       .fillColor(CLR.dark)
-      .text("Bank Details", sigX, bankY + 4, {
+      .text("Bank Details", sigX, bankY + 5, {
         width: sigW,
         align: "center",
-        underline: true,
+        characterSpacing: 0.4,
       });
 
     bankFields.forEach(({ label, value }, i) => {
-      const fy = bankY + 14 + i * LINE_H;
+      const fy = bankY + 17 + i * LINE_H;
       doc
-        .font("bold")
-        .fontSize(7)
+        .font("semiBold")
+        .fontSize(6.6)
         .fillColor(CLR.mid)
         .text(`${label}: `, sigX + 6, fy, {
           continued: true,
@@ -792,22 +862,30 @@ const generateFooter = (doc, company, invoice) => {
         });
       doc
         .font("normal")
-        .fontSize(7)
+        .fontSize(6.6)
         .fillColor(CLR.dark)
         .text(value, { lineBreak: false });
     });
   }
 };
 
-// ─── Watermark (logo or faint diagonal text) ────────────────────────────────
+// ─── Watermark (subtle, drawn behind content) ────────────────────────────────
 const drawWatermark = (doc, company) => {
+  const settings = company.invoiceSettings ?? {};
+  const requestedMode = settings.watermarkMode ?? "text";
+  if (requestedMode === "off") return;
+
   const logoPath = path.join(IMAGE_PATH, "invoice_logo.png");
-  // Set to "text" if you always want the shop name instead of logo.png
-  const mode = fs.existsSync(logoPath) ? "logo" : "text";
-  // const mode = "logo";
+  const mode =
+    requestedMode === "logo" && fs.existsSync(logoPath) ? "logo" : "text";
+
+  const rawOpacity = Number(settings.watermarkOpacity);
+  const opacity = Number.isFinite(rawOpacity)
+    ? Math.min(0.25, Math.max(0.04, rawOpacity))
+    : 0.1;
 
   doc.save();
-  doc.opacity(mode === "logo" ? 0.3 : 0.3);
+  doc.opacity(opacity);
 
   if (mode === "logo") {
     const size = 240;
@@ -815,13 +893,13 @@ const drawWatermark = (doc, company) => {
     const y = (PAGE_H - size) / 2;
     doc.image(logoPath, x, y, { width: size });
   } else {
-    const text = (company.name ?? "SUNIL JEWELLERS").toUpperCase();
+    const text = (company.name ?? "").toUpperCase();
     doc.translate(PAGE_W / 2, PAGE_H / 2);
     doc.rotate(-35);
     doc
       .font("heading")
       .fontSize(42)
-      .fillColor(CLR.gold) // or CLR.black for neutral grey
+      .fillColor(CLR.gold)
       .text(text, -260, -24, {
         width: 520,
         align: "center",
@@ -850,12 +928,10 @@ const INVOICE_DIR = path.join(process.cwd(), "src", "public", "invoices");
 export const createPDF = async (invoice, res = null) => {
   let company = invoice._company ?? null;
   if (!company) {
-    company =
-      (await CompanyModel.findOne({ _id: invoice.companyId }).lean()) ??
-      (await CompanyModel.findById(invoice.companyId)
-        .populate("address")
-        .populate("bank")
-        .lean());
+    company = await CompanyModel.findById(invoice.companyId)
+      .populate("address")
+      .populate("bank")
+      .lean();
   }
   if (!company) throw new Error("Company not found: " + invoice.companyId);
 
@@ -866,7 +942,7 @@ export const createPDF = async (invoice, res = null) => {
   let filePath = null;
   let diskStream = null;
   let fullPath = null;
-  let companyId = company._id.toString()
+  const companyId = company._id.toString();
 
   if (res) {
     res.setHeader("Content-Type", "application/pdf");
@@ -874,7 +950,6 @@ export const createPDF = async (invoice, res = null) => {
     doc.pipe(res);
   } else {
     fullPath = path.join(INVOICE_DIR, companyId, fileName);
-    fullPath = fullPath;
     logger.info("File path for invoice " + fullPath);
     filePath = `invoices/${companyId}/${fileName}`;
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
@@ -882,13 +957,19 @@ export const createPDF = async (invoice, res = null) => {
     doc.pipe(diskStream);
   }
 
+  const qrBuffer = await generateQrBuffer(
+    invoice,
+    company,
+    invoice.totalAmount,
+  );
+
   try {
     doc.y = M;
+    drawWatermark(doc, company);
     generateHeader(doc, company);
     generateCustomerInfo(doc, invoice, company);
     generateItemsTable(doc, invoice, company);
-    generateFooter(doc, company, invoice);
-    drawWatermark(doc, company);
+    generateFooter(doc, company, invoice, qrBuffer);
     drawOuterBorder(doc);
   } finally {
     doc.end();
@@ -903,4 +984,64 @@ export const createPDF = async (invoice, res = null) => {
   }
 
   return { fileName };
+};
+
+const buildQrPayload = (invoice, company, finalAmount) => {
+  const settings = company.invoiceSettings ?? {};
+  const mode = settings.qrMode ?? "off";
+  const link = String(settings.qrLink ?? "").trim();
+
+  if (mode === "off") return null;
+
+  if (mode === "upi") {
+    const upiId = link || company.upiId || process.env.SHOP_UPI_ID;
+    if (!upiId) return null;
+    const pn = encodeURIComponent(company.name ?? "Jewellers");
+    const am = Math.round(Number(finalAmount || 0)).toFixed(2);
+    const tn = encodeURIComponent(invoice.invoiceNumber ?? "Invoice");
+    return `upi://pay?pa=${upiId}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
+  }
+
+  if (mode === "google_review") {
+    return link || null;
+  }
+
+  if (mode === "whatsapp") {
+    const digits = link.replace(/\D/g, "");
+    if (!digits) return null;
+    const msg = encodeURIComponent(
+      `Hi ${company.name ?? ""}, query regarding invoice ${invoice.invoiceNumber ?? ""}.`,
+    );
+    return `https://wa.me/${digits}?text=${msg}`;
+  }
+
+  const lines = [
+    `STORE: ${company.name ?? ""}`,
+    `GSTIN: ${company.gstin ?? ""}`,
+    `INVOICE NO: ${invoice.invoiceNumber ?? ""}`,
+    `DATE: ${fmtDate(invoice.createdAt)}`,
+    `VALUE: ${fmtIN(Math.round(Number(finalAmount || 0)))}`,
+    `CUSTOMER: ${invoice.customer?.name ?? ""}`,
+  ];
+  if (invoice.customer?.pan) {
+    lines.push(`PAN: ${String(invoice.customer.pan).toUpperCase()}`);
+  }
+  return lines.join("\n");
+};
+
+const generateQrBuffer = async (invoice, company, finalAmount) => {
+  try {
+    const payload = buildQrPayload(invoice, company, finalAmount);
+    if (!payload) return null;
+    return await QRCode.toBuffer(payload, {
+      type: "png",
+      width: 240,
+      margin: 1,
+      errorCorrectionLevel: "M",
+      color: { dark: CLR.black, light: CLR.white },
+    });
+  } catch (err) {
+    logger.warn("QR generation failed: " + err.message);
+    return null;
+  }
 };

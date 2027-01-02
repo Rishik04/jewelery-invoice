@@ -127,8 +127,18 @@ const generateCustomerInfo = (doc, invoice, company) => {
     .text(invoice.customer.name, 12, doc.y)
     .font("normal")
     .text(invoice.customer.address || "", 12, doc.y)
-    .text(`Ph # ${invoice.customer.phone || ""}`, 12, doc.y)
-    .moveDown(2)
+    .text(`Ph # ${invoice.customer.phone || ""}`, 12, doc.y);
+
+  if (invoice.customer.pan) {
+    doc
+      .font("bold")
+      .text("PAN: ", 12, doc.y + 2, { continued: true })
+      .font("normal")
+      .text(String(invoice.customer.pan).toUpperCase());
+  }
+
+  doc
+    .moveDown(invoice.customer.pan ? 1 : 2)
     .text(`State: ${company.address?.state || ""}`)
     .text(`Code: ${company.address?.statecode || ""}`)
     .moveDown();
@@ -185,6 +195,14 @@ const generateCustomerInfo = (doc, invoice, company) => {
     .font("normal")
     .text(`${invoice.customer.address || ""}`, 325, doc.y + 10)
     .text(`Ph # ${invoice.customer.phone || ""}`, 325, doc.y + 10);
+
+  if (invoice.customer.pan) {
+    doc
+      .font("bold")
+      .text("PAN: ", 325, doc.y + 4, { continued: true })
+      .font("normal")
+      .text(String(invoice.customer.pan).toUpperCase());
+  }
 
   doc.y = COLUMN_HEIGHT + 120;
 };

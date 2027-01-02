@@ -2,7 +2,7 @@ import express from "express";
 import { auth } from "../auth/auth.js";
 import { createAddress, updateAddress } from "../controllers/addresss.controller.js";
 import { createBank, updateBank } from "../controllers/bank.controller.js";
-import { addCompany, getCompany, getCompanyById, getCustomer, updateCompany } from "../controllers/company.controller.js";
+import { addCompany, getCompany, getCompanyById, getCustomer, updateCompany, updateCompanySettings } from "../controllers/company.controller.js";
 import { createProduct, deleteProduct, getProducts, getProductsByType, updateProduct } from "../controllers/product.controller.js";
 
 const companyRoutes = express.Router();
@@ -11,6 +11,7 @@ const companyRoutes = express.Router();
 companyRoutes.get("/", auth, getCompany);
 companyRoutes.post("/add", auth, addCompany);
 companyRoutes.put("/update", auth, updateCompany);
+companyRoutes.put("/settings", auth, updateCompanySettings);
 // companyRoutes.get("/:id", auth, getCompanyById);   // was commented out
 
 // Address

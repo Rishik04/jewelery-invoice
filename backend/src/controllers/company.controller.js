@@ -138,3 +138,62 @@ export const getCustomer = async (req, res) => {
     return errorResponse(res, 500, "Error fetching customer", {});
   }
 }; 
+// Update daily metal rates and/or invoice & PDF preferences
+export const updateCompanySettings = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const { dailyRates, invoiceSettings } = req.body;
+    const update = {};
+
+    if (dailyRates && typeof dailyRates === "object") {
+      update.dailyRates = {
+        gold24k: Number(dailyRates.gold24k) || 0,
+        gold22k: Number(dailyRates.gold22k) || 0,
+        gold18k: Number(dailyRates.gold18k) || 0,
+        gold14k: Number(dailyRates.gold14k) || 0,
+        silver: Number(dailyRates.silver) || 0,
+        updatedAt: dailyRates.updatedAt ? new Date(dailyRates.updatedAt) : new Date(),
+      };
+    }
+
+    if (invoiceSettings && typeof invoiceSettings === "object") {
+      const opacity = Number(invoiceSettings.watermarkOpacity);
+      update.invoiceSettings = {
+        invoicePrefix: String(invoiceSettings.invoicePrefix || "SJ").trim().toUpperCase(),
+        cgstRate: Number(invoiceSettings.cgstRate) >= 0 ? Number(invoiceSettings.cgstRate) : 1.5,
+        sgstRate: Number(invoiceSettings.sgstRate) >= 0 ? Number(invoiceSettings.sgstRate) : 1.5,
+        requirePanAbove2L: Boolean(invoiceSettings.requirePanAbove2L),
+        watermarkMode: ["off", "text", "logo"].includes(invoiceSettings.watermarkMode)
+          ? invoiceSettings.watermarkMode
+          : "text",
+        watermarkOpacity: Number.isFinite(opacity)
+          ? Math.min(0.25, Math.max(0.04, opacity))
+          : 0.1,
+        qrMode: ["off", "upi", "invoice_details", "google_review", "whatsapp"].includes(
+          invoiceSettings.qrMode,
+        )
+          ? invoiceSettings.qrMode
+          : "off",
+        qrLink: String(invoiceSettings.qrLink || "").trim(),
+      };
+    }
+
+    if (Object.keys(update).length === 0) {
+      return errorResponse(res, 400, "No settings provided to update", {});
+    }
+
+    const company = await CompanyModel.findOneAndUpdate(
+      { userId },
+      { $set: update },
+      { new: true },
+    )
+      .populate("address")
+      .populate("bank");
+
+    if (!company) return errorResponse(res, 404, "Company not found", {});
+    return successResponse(res, 200, "Settings updated successfully", company);
+  } catch (error) {
+    logger.error(error);
+    return errorResponse(res, 500, "Error updating settings", { message: error.message });
+  }
+};
