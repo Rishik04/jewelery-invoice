@@ -336,7 +336,7 @@ const CustomerSuggestInput = ({ field, label, icon, placeholder, value, error, o
 
 // ─── Form model ───────────────────────────────────────────────────────────────
 const DRAFT_KEY = "invoice_form_draft_v1";
-const EMPTY_ITEM = { type: "G", id: "", description: "", hsnCode: "7113", purity: "", grossWeight: 0, netWeight: 0, rate: 0, makingCharges: 0, otherCharges: 0, makingChargesType: "PERCENT" };
+const EMPTY_ITEM = { type: "G", id: "", description: "", hsnCode: "7113", huid: "", purity: "", grossWeight: 0, netWeight: 0, rate: 0, makingCharges: 0, otherCharges: 0, makingChargesType: "PERCENT" };
 
 const hasMeaningfulDraft = (d: any) =>
   Boolean(
@@ -600,6 +600,7 @@ const ModernInvoiceForm = () => {
       rate: Number(i.rate),
       makingCharges: Number(i.makingCharges),
       otherCharges: Number(i.otherCharges),
+      huid: (i.huid || "").trim().toUpperCase(),
     })),
   });
 
@@ -911,6 +912,7 @@ const ModernInvoiceForm = () => {
                             </div>
                           </div>
                           <InputField className="col-span-2 md:col-span-3" label="Other charges" type="number" inputMode="decimal" suffix="₹" placeholder="0" value={item.otherCharges || ""} error={errors[`items.${index}.otherCharges`]} onChange={(v: string) => handleInputChange("otherCharges", v, index)} ref={setRef(`items.${index}.otherCharges`)} />
+                          <InputField className="col-span-2 md:col-span-3" label="HUID (optional)" placeholder="e.g. AB12CD" maxLength={6} value={item.huid || ""} onChange={(v: string) => handleInputChange("huid", v.toUpperCase(), index)} />
 
                           {/* HSN is filled from the product; only open this to change it */}
                           <details className="col-span-2 md:col-span-6 group">

@@ -69,6 +69,7 @@ export const saveInvoiceInDB = async (userId, data) => {
       category: product.category,
       karat: product.karat,
       hsnNumber: product.hsnNumber,
+      huid: item.huid ? String(item.huid).trim().toUpperCase() : undefined,
       weight,
       quantity,
       rate,

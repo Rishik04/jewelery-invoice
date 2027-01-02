@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Save,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -89,26 +90,30 @@ const SettingsPage = () => {
 
   const [companyModalOpen, setCompanyModalOpen] = useState(false);
   const [rates, setRates] = useState<MetalRates>(DEFAULT_RATES);
+  const [savedRates, setSavedRates] = useState<MetalRates>(DEFAULT_RATES);
   const [prefs, setPrefs] = useState<InvoicePrefs>(DEFAULT_PREFS);
+  const [savedPrefs, setSavedPrefs] = useState<InvoicePrefs>(DEFAULT_PREFS);
   const [exportMonth, setExportMonth] = useState(() => new Date().toISOString().slice(0, 7));
 
   // Hydrate saved settings from backend company record
   useEffect(() => {
     const r = (company as any)?.dailyRates;
     if (r) {
-      setRates({
+      const hydratedRates: MetalRates = {
         gold24k: r.gold24k ? String(r.gold24k) : "",
         gold22k: r.gold22k ? String(r.gold22k) : "",
         gold18k: r.gold18k ? String(r.gold18k) : "",
         gold14k: r.gold14k ? String(r.gold14k) : "",
         silver: r.silver ? String(r.silver) : "",
         updatedAt: r.updatedAt ? String(r.updatedAt) : "",
-      });
+      };
+      setRates(hydratedRates);
+      setSavedRates(hydratedRates);
     }
 
     const s = (company as any)?.invoiceSettings;
     if (s) {
-      setPrefs({
+      const hydratedPrefs: InvoicePrefs = {
         invoicePrefix: s.invoicePrefix ?? "SJ",
         cgstRate: s.cgstRate !== undefined ? String(s.cgstRate) : "1.5",
         sgstRate: s.sgstRate !== undefined ? String(s.sgstRate) : "1.5",
@@ -117,7 +122,9 @@ const SettingsPage = () => {
         watermarkOpacity: s.watermarkOpacity !== undefined ? String(s.watermarkOpacity) : "0.10",
         qrMode: s.qrMode ?? "off",
         qrLink: s.qrLink ?? "",
-      });
+      };
+      setPrefs(hydratedPrefs);
+      setSavedPrefs(hydratedPrefs);
     }
   }, [company]);
 
@@ -131,11 +138,27 @@ const SettingsPage = () => {
     },
   });
 
+  const ratesDirty = useMemo(
+    () =>
+      rates.gold24k !== savedRates.gold24k ||
+      rates.gold22k !== savedRates.gold22k ||
+      rates.gold18k !== savedRates.gold18k ||
+      rates.gold14k !== savedRates.gold14k ||
+      rates.silver !== savedRates.silver,
+    [rates, savedRates],
+  );
+
+  const prefsDirty = useMemo(
+    () => JSON.stringify(prefs) !== JSON.stringify(savedPrefs),
+    [prefs, savedPrefs],
+  );
+
   const saveRates = async () => {
     try {
       const next = { ...rates, updatedAt: new Date().toISOString() };
       await settingsMutation.mutateAsync({ dailyRates: next });
       setRates(next);
+      setSavedRates(next);
       toast.success("Daily metal rates saved");
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Failed to save rates");
@@ -146,6 +169,7 @@ const SettingsPage = () => {
     try {
       await settingsMutation.mutateAsync({ dailyRates: DEFAULT_RATES });
       setRates(DEFAULT_RATES);
+      setSavedRates(DEFAULT_RATES);
       toast.info("Daily metal rates cleared");
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Failed to clear rates");
@@ -155,6 +179,7 @@ const SettingsPage = () => {
   const savePrefs = async () => {
     try {
       await settingsMutation.mutateAsync({ invoiceSettings: prefs });
+      setSavedPrefs(prefs);
       toast.success("Invoice & PDF preferences saved");
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Failed to save preferences");
@@ -307,6 +332,14 @@ const SettingsPage = () => {
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+                {ratesDirty && (
+                  <Badge
+                    variant="outline"
+                    className="mr-auto border-amber-200 bg-amber-50 text-amber-700"
+                  >
+                    Unsaved changes
+                  </Badge>
+                )}
                 <Button
                   type="button"
                   variant="outline"
@@ -466,7 +499,15 @@ const SettingsPage = () => {
                 Require Customer PAN for bills above ₹2,00,000
               </label>
 
-              <div className="flex justify-end border-t pt-4">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+                {prefsDirty && (
+                  <Badge
+                    variant="outline"
+                    className="mr-auto border-amber-200 bg-amber-50 text-amber-700"
+                  >
+                    Unsaved changes
+                  </Badge>
+                )}
                 <Button type="button" onClick={savePrefs} disabled={settingsMutation.isPending}>
                   <Save className="mr-2 h-4 w-4" />
                   {settingsMutation.isPending ? "Saving…" : "Save Preferences"}

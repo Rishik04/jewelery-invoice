@@ -11,6 +11,7 @@ const invoiceItemSchema = new mongoose.Schema({
   category: { type: String }, // GOLD/SILVER/DIAMOND
   karat: { type: String }, // 18K/22K/etc
   hsnNumber: { type: String }, // snapshot HSN
+  huid: { type: String, trim: true, uppercase: true }, // optional BIS Hallmark HUID
   weight: { type: Number, required: true },
   quantity: { type: Number, required: true },
   rate: { type: Number, required: true },
