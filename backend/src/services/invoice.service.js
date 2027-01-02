@@ -153,7 +153,7 @@ export const createInvoiceNumber = async (companyId) => {
     },
   );
   const seq = counter.seq;
-  return `SJ_${fy}_${String(seq).padStart(4, "0")}`;
+  return `SJ-${fy}-${String(seq).padStart(4, "0")}`;
 };
 
 export const updateInvoiceFilePath = async (invoiceNumber, filePath, companyId) => {
