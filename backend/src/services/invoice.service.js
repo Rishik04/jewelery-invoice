@@ -51,7 +51,8 @@ export const saveInvoiceInDB = async (userId, data) => {
     const product = products.find((p) => p._id.toString() === item.id);
     if (!product) throw new Error("Product not found: " + item.id);
 
-    const weight = item.weight || 0;
+    const weight = Number(item.weight) || 0;
+    const grossWeight = Number(item.grossWeight) > 0 ? Number(item.grossWeight) : weight;
     const quantity = item.quantity || 1;
     const rate = Number(item.rate / 10) || 0;
     const total = Number(weight * quantity * rate);
@@ -70,6 +71,7 @@ export const saveInvoiceInDB = async (userId, data) => {
       karat: product.karat,
       hsnNumber: product.hsnNumber,
       huid: item.huid ? String(item.huid).trim().toUpperCase() : undefined,
+      grossWeight,
       weight,
       quantity,
       rate,

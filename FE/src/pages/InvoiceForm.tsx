@@ -595,6 +595,7 @@ const ModernInvoiceForm = () => {
     ...formData,
     items: formData.items.map((i) => ({
       ...i,
+      grossWeight: Number(i.grossWeight) || Number(i.netWeight),
       weight: Number(i.netWeight),
       quantity: 1,
       rate: Number(i.rate),
