@@ -348,7 +348,7 @@ const buildRows = (invoice, rate) =>
     const otherCharges = Number(item.otherCharges) || 0;
     const baseAmount = metalVal + makingCharges;
     const gst = calcGST(baseAmount, rate);
-    const grossWt = Number(item.weight ?? 0).toFixed(3);
+    const grossWt = Number(item.grossWeight ?? item.weight ?? 0).toFixed(3);
     const metalWt = Number(item.weight ?? 0).toFixed(3);
     const goldRate = Number(item.rate ?? 0) * 10;
     const desc = item.huid
