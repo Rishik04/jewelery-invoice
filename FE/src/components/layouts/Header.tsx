@@ -17,11 +17,13 @@ import { useSearch, type CustomerSuggestion, type InvoiceSuggestion, type Sugges
 import { InvoiceSearchItem } from "@/features/invoice/useInvoiceIndex.ts";
 import { FileText, Loader2, LogOut, MapPin, Menu, Phone, Search, Settings, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import Sidebar from "./Sidebar";
 
 const Header = ({ expanded }: { expanded: boolean }) => {
   const logout = useLogout();
+  const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
@@ -299,12 +301,12 @@ const Header = ({ expanded }: { expanded: boolean }) => {
 
             <DropdownMenuSeparator />
 
-            <DropdownMenuItem onClick={() => toast.info("Profile — coming soon")}>
+            <DropdownMenuItem onClick={() => navigate("/profile")}>
               <User className="h-4 w-4 mr-2 text-gray-500" />
               Profile
             </DropdownMenuItem>
 
-            <DropdownMenuItem onClick={() => toast.info("Settings — coming soon")}>
+            <DropdownMenuItem onClick={() => navigate("/settings")}>
               <Settings className="h-4 w-4 mr-2 text-gray-500" />
               Settings
             </DropdownMenuItem>

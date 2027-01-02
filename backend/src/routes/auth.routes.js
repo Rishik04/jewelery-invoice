@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 import UserModel from "../model/user.js";
+import { auth } from "../auth/auth.js";
 // import logger from "../utils/logger.js";
 
 const authRoutes = express.Router();
@@ -111,6 +112,53 @@ authRoutes.post("/:tenantId/register", async (req, res, next) => {
     }
 
     // logger.error("Register error", error);
+    next(error);
+  }
+});
+
+/*
+CURRENT USER PROFILE
+*/
+authRoutes.get("/me", auth, async (req, res, next) => {
+  try {
+    const user = await UserModel.findById(req.user.userId).select("-password").lean();
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    res.json({ success: true, user });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/*
+CHANGE PASSWORD
+*/
+authRoutes.put("/change-password", auth, async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: "Current and new passwords are required" });
+    }
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({ error: "New password must be at least 6 characters" });
+    }
+
+    const user = await UserModel.findById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    const match = await bcrypt.compare(currentPassword, user.password);
+    if (!match) {
+      return res.status(400).json({ error: "Current password is incorrect" });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+
+    res.json({ success: true, message: "Password updated successfully" });
+  } catch (error) {
     next(error);
   }
 });
