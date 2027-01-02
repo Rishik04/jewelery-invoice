@@ -169,7 +169,7 @@ export const updateCompanySettings = async (req, res) => {
         watermarkOpacity: Number.isFinite(opacity)
           ? Math.min(0.25, Math.max(0.04, opacity))
           : 0.1,
-        qrMode: ["off", "invoice_details", "google_review", "whatsapp"].includes(
+        qrMode: ["off", "upi", "invoice_details", "google_review", "whatsapp"].includes(
           invoiceSettings.qrMode,
         )
           ? invoiceSettings.qrMode

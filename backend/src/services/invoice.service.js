@@ -91,21 +91,26 @@ export const saveInvoiceInDB = async (userId, data) => {
 
   logger.info("Total other charges " + otherChargesTotal);
 
-  const taxRate = 3; // 1.5% SGST + 1.5% CGST
+  const invSettings = company.invoiceSettings ?? {};
+  const cgstRate = Number(invSettings.cgstRate ?? 1.5);
+  const sgstRate = Number(invSettings.sgstRate ?? 1.5);
+  const taxRate = cgstRate + sgstRate; // defaults to 1.5% + 1.5% = 3%
   const tax = parseFloat(((subtotal * taxRate) / 100).toFixed(2));
   const totalAmount = parseFloat(otherChargesTotal + subtotal + tax).toFixed(2);
 
   // PAN is mandatory for billing above ₹2,00,000
   const customerPan = customer?.pan?.trim().toUpperCase() || "";
   const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
-  if (Number(totalAmount) > 200000 && !customerPan) {
+  const requirePanAbove2L = invSettings.requirePanAbove2L ?? true;
+  if (requirePanAbove2L && Number(totalAmount) > 200000 && !customerPan) {
     throw new Error("Customer PAN is required for invoices above ₹2,00,000");
   }
   if (customerPan && !panRegex.test(customerPan)) {
     throw new Error("Invalid PAN format (expected e.g. ABCDE1234F)");
   }
 
-  const invoiceNumber = await createInvoiceNumber(company._id);
+  const invoicePrefix = String(invSettings.invoicePrefix || "SJ").trim().toUpperCase();
+  const invoiceNumber = await createInvoiceNumber(company._id, invoicePrefix);
 
   const updatedData = {
     ...data,
@@ -141,7 +146,7 @@ export const saveInvoiceInDB = async (userId, data) => {
   return invoiceObj;
 };
 
-export const createInvoiceNumber = async (companyId) => {
+export const createInvoiceNumber = async (companyId, prefix = "SJ") => {
   const fy = getFinancialYear();
 
   const counter = await Sequence.findOneAndUpdate(
@@ -153,7 +158,8 @@ export const createInvoiceNumber = async (companyId) => {
     },
   );
   const seq = counter.seq;
-  return `SJ-${fy}-${String(seq).padStart(4, "0")}`;
+  const safePrefix = String(prefix || "SJ").replace(/[^A-Z0-9-]/gi, "").toUpperCase() || "SJ";
+  return `${safePrefix}-${fy}-${String(seq).padStart(4, "0")}`;
 };
 
 export const updateInvoiceFilePath = async (invoiceNumber, filePath, companyId) => {
@@ -181,7 +187,7 @@ export const getInvoicesWithPageNumber = async (page, limit, userId) => {
   const skip = (page - 1) * limit;
   const [invoices, total] = await Promise.all([
     InvoiceModel.find({ userId: userId })
-      .sort({ invoiceNumber: -1 }) // 🔥 latest first
+      .sort({ createdAt: -1 }) // latest first regardless of prefix
       .skip(skip)
       .limit(limit)
       .lean(),

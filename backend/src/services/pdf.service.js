@@ -87,7 +87,13 @@ const fmtIntIN = (v) => {
   return isNaN(n) ? "0" : n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
 };
 
-const getGSTRate = (inv, co) => inv.gstRate ?? co?.gstRate ?? 1.5;
+const getGSTRate = (inv, co) => {
+  const s = co?.invoiceSettings;
+  if (inv.gstRate !== undefined) return Number(inv.gstRate);
+  if (s?.cgstRate !== undefined) return Number(s.cgstRate);
+  if (s?.sgstRate !== undefined) return Number(s.sgstRate);
+  return Number(co?.gstRate ?? 1.5);
+};
 const calcGST = (val, r) => (val * r) / 100;
 const colTotal = (rows, ci) =>
   rows.reduce((s, r) => s + (parseFloat(String(r[ci] ?? 0).replace(/,/g, "")) || 0), 0);
@@ -748,8 +754,14 @@ const generateFooter = (doc, company, invoice, qrBuffer = null) => {
   if (qrBuffer) {
     const qrX = M + tcW - qrSize - 6;
     const qrY = FOOTER_TOP + 10;
-    const hasUpi = Boolean(company.upiId || process.env.SHOP_UPI_ID);
-    const qrCaption = hasUpi ? "Scan to Pay (UPI)" : "Invoice Details";
+    const qrMode = company.invoiceSettings?.qrMode ?? "off";
+    const qrCaptions = {
+      upi: "Scan to Pay (UPI)",
+      invoice_details: "Invoice Details",
+      google_review: "Review Us",
+      whatsapp: "WhatsApp Us",
+    };
+    const qrCaption = qrCaptions[qrMode] ?? "Scan QR";
 
     strokeRect(doc, qrX - 3, qrY - 3, qrSize + 6, qrSize + 16, CLR.rule, 0.4);
     doc.image(qrBuffer, qrX, qrY, { width: qrSize, height: qrSize });
@@ -859,11 +871,21 @@ const generateFooter = (doc, company, invoice, qrBuffer = null) => {
 
 // ─── Watermark (subtle, drawn behind content) ────────────────────────────────
 const drawWatermark = (doc, company) => {
+  const settings = company.invoiceSettings ?? {};
+  const requestedMode = settings.watermarkMode ?? "text";
+  if (requestedMode === "off") return;
+
   const logoPath = path.join(IMAGE_PATH, "invoice_logo.png");
-  const mode = fs.existsSync(logoPath) ? "logo" : "text";
+  const mode =
+    requestedMode === "logo" && fs.existsSync(logoPath) ? "logo" : "text";
+
+  const rawOpacity = Number(settings.watermarkOpacity);
+  const opacity = Number.isFinite(rawOpacity)
+    ? Math.min(0.25, Math.max(0.04, rawOpacity))
+    : 0.1;
 
   doc.save();
-  doc.opacity(0.25);
+  doc.opacity(opacity);
 
   if (mode === "logo") {
     const size = 240;
@@ -965,12 +987,32 @@ export const createPDF = async (invoice, res = null) => {
 };
 
 const buildQrPayload = (invoice, company, finalAmount) => {
-  const upiId = company.upiId || process.env.SHOP_UPI_ID;
-  if (upiId) {
+  const settings = company.invoiceSettings ?? {};
+  const mode = settings.qrMode ?? "off";
+  const link = String(settings.qrLink ?? "").trim();
+
+  if (mode === "off") return null;
+
+  if (mode === "upi") {
+    const upiId = link || company.upiId || process.env.SHOP_UPI_ID;
+    if (!upiId) return null;
     const pn = encodeURIComponent(company.name ?? "Jewellers");
-    const am = Number(finalAmount || 0).toFixed(2);
+    const am = Math.round(Number(finalAmount || 0)).toFixed(2);
     const tn = encodeURIComponent(invoice.invoiceNumber ?? "Invoice");
     return `upi://pay?pa=${upiId}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
+  }
+
+  if (mode === "google_review") {
+    return link || null;
+  }
+
+  if (mode === "whatsapp") {
+    const digits = link.replace(/\D/g, "");
+    if (!digits) return null;
+    const msg = encodeURIComponent(
+      `Hi ${company.name ?? ""}, query regarding invoice ${invoice.invoiceNumber ?? ""}.`,
+    );
+    return `https://wa.me/${digits}?text=${msg}`;
   }
 
   const lines = [
@@ -978,7 +1020,7 @@ const buildQrPayload = (invoice, company, finalAmount) => {
     `GSTIN: ${company.gstin ?? ""}`,
     `INVOICE NO: ${invoice.invoiceNumber ?? ""}`,
     `DATE: ${fmtDate(invoice.createdAt)}`,
-    `VALUE: ${fmtIN(finalAmount)}`,
+    `VALUE: ${fmtIN(Math.round(Number(finalAmount || 0)))}`,
     `CUSTOMER: ${invoice.customer?.name ?? ""}`,
   ];
   if (invoice.customer?.pan) {
@@ -990,6 +1032,7 @@ const buildQrPayload = (invoice, company, finalAmount) => {
 const generateQrBuffer = async (invoice, company, finalAmount) => {
   try {
     const payload = buildQrPayload(invoice, company, finalAmount);
+    if (!payload) return null;
     return await QRCode.toBuffer(payload, {
       type: "png",
       width: 240,

@@ -39,7 +39,7 @@ const companySchema = new mongoose.Schema({
     updatedAt: { type: Date },
   },
   invoiceSettings: {
-    invoicePrefix: { type: String, default: "INV", trim: true, uppercase: true },
+    invoicePrefix: { type: String, default: "SJ", trim: true, uppercase: true },
     cgstRate: { type: Number, default: 1.5 },
     sgstRate: { type: Number, default: 1.5 },
     requirePanAbove2L: { type: Boolean, default: true },
@@ -51,7 +51,7 @@ const companySchema = new mongoose.Schema({
     watermarkOpacity: { type: Number, default: 0.1 },
     qrMode: {
       type: String,
-      enum: ["off", "invoice_details", "google_review", "whatsapp"],
+      enum: ["off", "upi", "invoice_details", "google_review", "whatsapp"],
       default: "off",
     },
     qrLink: { type: String, default: "", trim: true },

@@ -46,7 +46,7 @@ interface InvoicePrefs {
   requirePanAbove2L: boolean;
   watermarkMode: "off" | "text" | "logo";
   watermarkOpacity: string;
-  qrMode: "off" | "invoice_details" | "google_review" | "whatsapp";
+  qrMode: "off" | "upi" | "invoice_details" | "google_review" | "whatsapp";
   qrLink: string;
 }
 
@@ -419,6 +419,7 @@ const SettingsPage = () => {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="off">Off (Clean Bill)</SelectItem>
+                      <SelectItem value="upi">UPI Payment QR</SelectItem>
                       <SelectItem value="invoice_details">Plain-text Invoice Summary</SelectItem>
                       <SelectItem value="google_review">Google Review Link</SelectItem>
                       <SelectItem value="whatsapp">WhatsApp Support Link</SelectItem>
@@ -426,19 +427,27 @@ const SettingsPage = () => {
                   </Select>
                 </div>
 
-                {(prefs.qrMode === "google_review" || prefs.qrMode === "whatsapp") && (
+                {(prefs.qrMode === "upi" ||
+                  prefs.qrMode === "google_review" ||
+                  prefs.qrMode === "whatsapp") && (
                   <div className="space-y-1.5">
                     <Label htmlFor="qr-link">
-                      {prefs.qrMode === "google_review" ? "Google Review URL" : "WhatsApp Number"}
+                      {prefs.qrMode === "upi"
+                        ? "UPI ID"
+                        : prefs.qrMode === "google_review"
+                          ? "Google Review URL"
+                          : "WhatsApp Number"}
                     </Label>
                     <Input
                       id="qr-link"
                       value={prefs.qrLink}
                       onChange={(e) => setPrefs((p) => ({ ...p, qrLink: e.target.value }))}
                       placeholder={
-                        prefs.qrMode === "google_review"
-                          ? "https://g.page/r/..."
-                          : "919876543210"
+                        prefs.qrMode === "upi"
+                          ? "suniljewellers@sbi"
+                          : prefs.qrMode === "google_review"
+                            ? "https://g.page/r/..."
+                            : "919876543210"
                       }
                     />
                   </div>
